@@ -1,18 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { useAuth } from '../auth';
 import { formatPackagePrice, getPackage, PACKAGES } from '../data/packages';
+import { getPackageAccess } from '../services/api';
 
 export default function Paket() {
   const [params, setParams] = useSearchParams();
   const { session } = useAuth();
+  const [activePackage, setActivePackage] = useState(null);
   const initialPackage = getPackage(params.get('paket') || localStorage.getItem('pride-plan')) || PACKAGES[0];
   const [chosen, setChosen] = useState(initialPackage.id);
   const selectedPackage = getPackage(chosen) || PACKAGES[0];
   const checkoutPath = session
     ? `/checkout?paket=${selectedPackage.id}`
     : `/masuk?paket=${selectedPackage.id}`;
+
+  useEffect(() => {
+    if (!session) {
+      setActivePackage(null);
+      return undefined;
+    }
+    let active = true;
+    getPackageAccess()
+      .then((res) => {
+        if (active && res?.active) setActivePackage(res.package);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [session]);
 
   const selectPackage = (id) => {
     setChosen(id);
@@ -67,14 +83,20 @@ export default function Paket() {
 
       <section className="container checkout-strip">
         <div>
-          <h2 className="display">Lanjut ke pembayaran</h2>
+          <h2 className="display">{activePackage ? `Paket aktif: ${activePackage.name}` : 'Lanjut ke pembayaran'}</h2>
           <p>
-            Paket terpilih: <strong>{selectedPackage.name}</strong> · {formatPackagePrice(selectedPackage.price)}.
-            {' '}Admin akan memverifikasi transfer sebelum paket diaktifkan.
+            {activePackage
+              ? `Anda sudah memiliki paket ${activePackage.name} aktif. Buka dashboard untuk mengelola undangan atau hubungi admin untuk upgrade paket.`
+              : (
+                <>
+                  Paket terpilih: <strong>{selectedPackage.name}</strong> · {formatPackagePrice(selectedPackage.price)}.
+                  {' '}Admin akan memverifikasi pembayaran sebelum paket diaktifkan.
+                </>
+              )}
           </p>
         </div>
-        <Link className="btn btn--primary" to={checkoutPath}>
-          Lanjut pembayaran <span aria-hidden="true">→</span>
+        <Link className="btn btn--primary" to={activePackage ? '/dashboard' : checkoutPath}>
+          {activePackage ? 'Buka dashboard' : 'Lanjut pembayaran'} <span aria-hidden="true">→</span>
         </Link>
       </section>
     </Layout>

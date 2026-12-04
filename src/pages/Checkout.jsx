@@ -7,9 +7,11 @@ import {
   cancelManualOrder,
   createManualOrder,
   getManualOrder,
+  getPackageAccess,
   getPaymentOptions,
   submitManualTransfer,
 } from '../services/api';
+import { readAndCompressImage } from '../utils/image';
 
 const STATUS_LABELS = {
   pending: 'Menunggu pembayaran',
@@ -50,6 +52,8 @@ export default function Checkout() {
   const [transferAmount, setTransferAmount] = useState(String(plan.price));
   const [reference, setReference] = useState('');
   const [transferDate, setTransferDate] = useState(() => toLocalDateTimeValue(new Date()));
+  const [proofImageUrl, setProofImageUrl] = useState('');
+  const [activePackage, setActivePackage] = useState(null);
   const [order, setOrder] = useState(null);
   const displayedPlan = getPackage(order?.plan) || plan;
   const [instructions, setInstructions] = useState(null);
@@ -87,6 +91,17 @@ export default function Checkout() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!session || orderId) return undefined;
+    let active = true;
+    getPackageAccess()
+      .then((res) => {
+        if (active && res?.active) setActivePackage(res.package);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [session, orderId]);
 
   useEffect(() => {
     if (!orderId || !session) return undefined;
@@ -157,12 +172,26 @@ export default function Checkout() {
         senderName,
         reference,
         transferDate: new Date(transferDate).toISOString(),
+        ...(proofImageUrl ? { proofImageUrl } : {}),
       });
       setOrder(result);
     } catch (submitError) {
       setError(submitError.message || 'Laporan pembayaran gagal dikirim.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleProofUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    try {
+      const dataUrl = await readAndCompressImage(file, { maxWidth: 1080, quality: 0.78 });
+      setProofImageUrl(dataUrl);
+    } catch (uploadError) {
+      setError(uploadError.message || 'Gagal memproses gambar bukti bayar.');
     }
   };
 
@@ -208,7 +237,18 @@ export default function Checkout() {
             </div>
           </div>
 
-          {!order && (
+          {!order && activePackage && (
+            <div className="success-note" role="status" style={{ marginBottom: 16 }}>
+              <strong>Akun Anda sudah memiliki paket {activePackage.name} aktif.</strong>
+              <p>Untuk upgrade paket atau penyesuaian kuota undangan, hubungi admin Pride melalui halaman Bantuan.</p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+                <Link className="btn btn--primary btn--sm" to="/dashboard">Buka dashboard</Link>
+                <Link className="btn btn--sm" to="/bantuan">Hubungi admin</Link>
+              </div>
+            </div>
+          )}
+
+          {!order && !activePackage && (
             <form onSubmit={createOrder}>
               {methodsLoading ? (
                 <p className="hint" role="status">Memuat metode pembayaran…</p>
@@ -385,6 +425,24 @@ export default function Checkout() {
                     <div className="field">
                       <label htmlFor="transfer-date">Waktu pembayaran</label>
                       <input id="transfer-date" className="input" type="datetime-local" value={transferDate} onChange={(event) => setTransferDate(event.target.value)} required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="transfer-proof">Unggah foto/screenshot bukti bayar (opsional)</label>
+                      <input
+                        id="transfer-proof"
+                        className="input"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleProofUpload}
+                      />
+                      {proofImageUrl && (
+                        <div className="proof-preview">
+                          <img src={proofImageUrl} alt="Pratinjau bukti bayar" />
+                          <button type="button" className="text-link" onClick={() => setProofImageUrl('')}>
+                            Hapus gambar
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
                       {busy ? 'Mengirim konfirmasi…' : 'Kirim konfirmasi pembayaran'}

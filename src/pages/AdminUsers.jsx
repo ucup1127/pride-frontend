@@ -4,6 +4,8 @@ import Layout from '../components/Layout';
 import { useAuth } from '../auth';
 import { getPackage } from '../data/packages';
 import {
+  assignAdminUserPackage,
+  createAdminResetLink,
   getAdminSummary,
   listAdminInvitations,
   listAdminUsers,
@@ -25,6 +27,8 @@ export default function AdminUsers() {
   const [userPage, setUserPage] = useState(1);
   const [userQueryInput, setUserQueryInput] = useState('');
   const [userQuery, setUserQuery] = useState('');
+  const [planDrafts, setPlanDrafts] = useState({});
+  const [generatedReset, setGeneratedReset] = useState(null);
 
   const [invitations, setInvitations] = useState([]);
   const [invTotal, setInvTotal] = useState(0);
@@ -96,6 +100,37 @@ export default function AdminUsers() {
     }
   };
 
+  const handleGenerateResetLink = async (user) => {
+    setBusyId(user.id);
+    setError('');
+    setNotice('');
+    try {
+      const result = await createAdminResetLink(user.id);
+      setGeneratedReset(result);
+      setNotice(`Tautan reset sekali pakai untuk ${result.email} dibuat (berlaku 30 menit).`);
+    } catch (err) {
+      setError(err.message || 'Gagal membuat tautan reset.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleAssignPackage = async (user) => {
+    const chosenPlan = planDrafts[user.id] || user.activeOrder?.plan || 'basic';
+    setBusyId(user.id);
+    setError('');
+    setNotice('');
+    try {
+      await assignAdminUserPackage(user.id, chosenPlan);
+      setNotice(`Paket pengguna ${user.email} diperbarui menjadi ${getPackage(chosenPlan)?.name || chosenPlan}.`);
+      await loadUsers();
+    } catch (err) {
+      setError(err.message || 'Gagal memperbarui paket pengguna.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
   if (!isAdmin) return <AdminAccessDenied />;
 
   const activeTotal = tab === 'users' ? userTotal : invTotal;
@@ -111,7 +146,7 @@ export default function AdminUsers() {
           <div>
             <div className="eyebrow">AREA ADMIN · PENGGUNA &amp; KONTEN</div>
             <h1 className="display">Pengguna &amp; undangan.</h1>
-            <p>Kelola akun terdaftar, atur hak akses admin, dan pantau undangan yang dibuat pelanggan.</p>
+            <p>Kelola akun terdaftar, aktivasi/upgrade paket, tautan reset sandi darurat, dan pantau undangan.</p>
           </div>
           <div className="admin-dashboard__actions">
             <button
@@ -133,6 +168,27 @@ export default function AdminUsers() {
 
         {error && <p className="error-text" role="alert">{error}</p>}
         {notice && <p className="admin-payments__notice" role="status">{notice}</p>}
+
+        {generatedReset && (
+          <div className="editor-published-box" style={{ marginBottom: 18 }} role="status">
+            <div>
+              <strong>Tautan reset kata sandi untuk {generatedReset.email} (berlaku 30 menit, sekali pakai):</strong>
+              <code>{generatedReset.resetUrl}</code>
+            </div>
+            <div className="editor-published-box__actions">
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => navigator.clipboard?.writeText(generatedReset.resetUrl)}
+              >
+                Salin tautan reset
+              </button>
+              <button type="button" className="btn btn--sm" onClick={() => setGeneratedReset(null)}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
 
         {tab === 'users' ? (
           <section className="admin-dashboard__orders">
@@ -168,15 +224,15 @@ export default function AdminUsers() {
                       <th>Pengguna</th>
                       <th>Role</th>
                       <th>Paket aktif</th>
-                      <th>Pesanan</th>
-                      <th>Undangan</th>
-                      <th>Terdaftar</th>
-                      <th>Aksi</th>
+                      <th>Pesanan / Undangan</th>
+                      <th>Kelola paket</th>
+                      <th>Aksi akun</th>
                     </tr>
                   </thead>
                   <tbody>
                     {users.map((user) => {
                       const isSelf = user.id === currentUserId;
+                      const selectedPlan = planDrafts[user.id] || user.activeOrder?.plan || 'basic';
                       return (
                         <tr key={user.id}>
                           <td>
@@ -193,25 +249,53 @@ export default function AdminUsers() {
                               ? `Paket ${getPackage(user.activeOrder.plan)?.name || user.activeOrder.plan}`
                               : 'Belum aktif'}
                           </td>
-                          <td>{user.orderCount}</td>
-                          <td>{user.invitationCount}</td>
-                          <td>{new Date(user.createdAt).toLocaleDateString('id-ID')}</td>
+                          <td>{user.orderCount} pesanan · {user.invitationCount} undangan</td>
                           <td>
-                            <button
-                              type="button"
-                              className="btn btn--sm"
-                              disabled={isSelf || busyId === user.id}
-                              onClick={() => handleRoleToggle(user)}
-                              title={isSelf ? 'Tidak dapat mengubah role akun sendiri' : undefined}
-                            >
-                              {isSelf
-                                ? 'Akun Anda'
-                                : busyId === user.id
-                                  ? 'Menyimpan…'
+                            <div className="admin-user-actions">
+                              <select
+                                aria-label={`Pilih paket untuk ${user.email}`}
+                                className="input admin-user-select"
+                                value={selectedPlan}
+                                onChange={(e) => setPlanDrafts((prev) => ({ ...prev, [user.id]: e.target.value }))}
+                              >
+                                <option value="basic">Basic</option>
+                                <option value="premium">Premium</option>
+                                <option value="exclusive">Exclusive</option>
+                              </select>
+                              <button
+                                type="button"
+                                className="btn btn--sm"
+                                disabled={busyId === user.id}
+                                onClick={() => handleAssignPackage(user)}
+                              >
+                                Terapkan
+                              </button>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="admin-user-actions">
+                              <button
+                                type="button"
+                                className="btn btn--sm"
+                                disabled={isSelf || busyId === user.id}
+                                onClick={() => handleRoleToggle(user)}
+                                title={isSelf ? 'Tidak dapat mengubah role akun sendiri' : undefined}
+                              >
+                                {isSelf
+                                  ? 'Akun Anda'
                                   : user.role === 'admin'
                                     ? 'Jadikan user'
                                     : 'Jadikan admin'}
-                            </button>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn--sm"
+                                disabled={busyId === user.id}
+                                onClick={() => handleGenerateResetLink(user)}
+                              >
+                                Link reset
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -279,7 +363,7 @@ export default function AdminUsers() {
                       <tr key={inv.id}>
                         <td>
                           <strong>{inv.judul}</strong>
-                          <small>/{inv.slug}</small>
+                          <small>/u/{inv.slug}</small>
                         </td>
                         <td>
                           <strong>{inv.user?.name || '—'}</strong>

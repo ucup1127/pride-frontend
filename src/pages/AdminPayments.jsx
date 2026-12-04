@@ -304,6 +304,17 @@ export default function AdminPayments() {
                         </dd>
                       </div>
                     )}
+                    {order.transferProofUrl && (
+                      <div className="admin-proof-box">
+                        <dt>Bukti pembayaran</dt>
+                        <dd>
+                          <a href={order.transferProofUrl} target="_blank" rel="noreferrer" className="admin-proof-link">
+                            <img src={order.transferProofUrl} alt={`Bukti transfer ${order.id}`} />
+                            <span>Buka ukuran penuh ↗</span>
+                          </a>
+                        </dd>
+                      </div>
+                    )}
                   </dl>
 
                   <div className="admin-payment-card__actions">

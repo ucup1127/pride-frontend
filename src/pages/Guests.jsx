@@ -634,6 +634,23 @@ export default function Guests({ packageAccess }) {
                   </dd>
                 </div>
               )}
+              {detailGuest.telepon && detailGuest.slug && (
+                <div>
+                  <dt>Kirim undangan</dt>
+                  <dd>
+                    <a
+                      className="btn btn--primary btn--sm"
+                      href={`https://wa.me/62${detailGuest.telepon}?text=${encodeURIComponent(
+                        `Halo ${detailGuest.nama}, dengan penuh kebahagiaan kami mengundang Anda ke acara ${selectedInvitation?.judul || 'kami'}. Buka undangan personal Anda di: ${window.location.origin}/u/${detailGuest.slug}`,
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Kirim via WhatsApp ↗
+                    </a>
+                  </dd>
+                </div>
+              )}
               {detailGuest.catatan && <div><dt>Catatan</dt><dd>{detailGuest.catatan}</dd></div>}
             </dl>
           </section>

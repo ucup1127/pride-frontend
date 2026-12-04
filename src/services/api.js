@@ -67,14 +67,6 @@ const mock = {
   async googleLogin() {
     throw new Error('Login Google tidak tersedia pada mode demo.');
   },
-  async sendOtp(phone) {
-    console.log(`[DEMO] OTP untuk ${phone}: 123456`);
-    return { phone, expiresInMinutes: 5 };
-  },
-  async verifyOtp(phone, code) {
-    if (code.length !== 6) throw new Error('Kode harus 6 digit');
-    return { token: 'demo-token-' + phone, phone };
-  },
   async me() {
     const session = JSON.parse(localStorage.getItem('pride_session') || '{}');
     return { phone: session.phone, name: 'Demo User' };
@@ -221,6 +213,12 @@ const mock = {
   async updateAdminPaymentSettings() {
     throw new Error('Panel admin memerlukan backend aktif.');
   },
+  async createAdminResetLink() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
+  async assignAdminUserPackage() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
   async forgotPassword() {
     return { requested: true };
   },
@@ -262,9 +260,6 @@ const real = {
     request('/auth/forgot-password', { method: 'POST', body: { email } }),
   resetPassword: (data) =>
     request('/auth/reset-password', { method: 'POST', body: data }),
-  sendOtp: (phone) => request('/auth/otp/send', { method: 'POST', body: { phone } }),
-  verifyOtp: (phone, code, meta = {}) =>
-    request('/auth/otp/verify', { method: 'POST', body: { phone, code, ...meta } }),
   me: () => request('/auth/me', { auth: true }),
 
   listTemplates: (category) =>
@@ -340,6 +335,10 @@ const real = {
   },
   updateAdminUserRole: (id, role) =>
     request(`/manual-payment/admin/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', body: { role }, auth: true }),
+  createAdminResetLink: (id) =>
+    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', auth: true }),
+  assignAdminUserPackage: (id, plan) =>
+    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/package`, { method: 'POST', body: { plan }, auth: true }),
   listAdminInvitations: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
@@ -360,8 +359,6 @@ export const register = impl.register;
 export const googleLogin = impl.googleLogin;
 export const forgotPassword = impl.forgotPassword;
 export const resetPassword = impl.resetPassword;
-export const sendOtp = impl.sendOtp;
-export const verifyOtp = impl.verifyOtp;
 export const me = impl.me;
 export const listTemplates = impl.listTemplates;
 export const detailTemplate = impl.detailTemplate;
@@ -393,6 +390,8 @@ export const rejectAdminOrder = impl.rejectAdminOrder;
 export const refundAdminOrder = impl.refundAdminOrder;
 export const listAdminUsers = impl.listAdminUsers;
 export const updateAdminUserRole = impl.updateAdminUserRole;
+export const createAdminResetLink = impl.createAdminResetLink;
+export const assignAdminUserPackage = impl.assignAdminUserPackage;
 export const listAdminInvitations = impl.listAdminInvitations;
 export const getAdminPaymentSettings = impl.getAdminPaymentSettings;
 export const updateAdminPaymentSettings = impl.updateAdminPaymentSettings;

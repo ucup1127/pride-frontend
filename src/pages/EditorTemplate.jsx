@@ -8,6 +8,7 @@ import {
   publishUndangan,
   updateUndangan,
 } from '../services/api';
+import { readAndCompressImage } from '../utils/image';
 
 // Contoh musik latar untuk preview. Untuk produksi, ganti URL dengan file audio
 // yang telah dilisensikan/dimiliki Pride Studio dan disimpan di /public/music.
@@ -52,8 +53,10 @@ export default function EditorTemplate({ packageAccess }) {
   const [slug, setSlug] = useState('');
   const [status, setStatus] = useState('draft');
   const plan = packageAccess?.package?.name || 'Paket aktif';
+  const galleryLimit = packageAccess?.package?.galleryLimit || 5;
 
   const [form, setForm] = useState(() => initialForm(initialTemplate));
+  const [photos, setPhotos] = useState({ cover: '', bride: '', groom: '', gallery: [] });
   const [color, setColor] = useState(initialTemplate.bg);
   const [musicId, setMusicId] = useState(MUSIC[0].id);
   const [musicEnabled, setMusicEnabled] = useState(true);
@@ -105,6 +108,12 @@ export default function EditorTemplate({ packageAccess }) {
             bankAccount: data.bankAccount || '',
             bankHolder: data.bankHolder || '',
           });
+          setPhotos({
+            cover: data.photos?.cover || '',
+            bride: data.photos?.bride || '',
+            groom: data.photos?.groom || '',
+            gallery: Array.isArray(data.photos?.gallery) ? data.photos.gallery : [],
+          });
           setColor(data.color || tpl.bg);
           setMusicId(data.musicId || MUSIC[0].id);
           setMusicEnabled(data.musicEnabled !== false);
@@ -127,6 +136,7 @@ export default function EditorTemplate({ packageAccess }) {
         `pride-draft-${template.id}`,
         JSON.stringify({
           ...form,
+          photos,
           color,
           musicId,
           musicUrl: music.url,
@@ -136,19 +146,62 @@ export default function EditorTemplate({ packageAccess }) {
     } catch {
       // Abaikan jika storage browser penuh
     }
-  }, [form, color, musicId, music.url, musicEnabled, template.id]);
+  }, [form, photos, color, musicId, music.url, musicEnabled, template.id]);
 
   const buildPayload = () => ({
     judul: form.title.trim() || template.names,
     templateId: template.id,
     data: {
       ...form,
+      photos,
       color,
       musicId,
       musicUrl: music.url,
       musicEnabled,
     },
   });
+
+  const handleSinglePhotoUpload = async (field, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    try {
+      const dataUrl = await readAndCompressImage(file, { maxWidth: 960, quality: 0.72, maxBytes: 800_000 });
+      setPhotos((prev) => ({ ...prev, [field]: dataUrl }));
+    } catch (uploadError) {
+      setError(uploadError.message || 'Gagal mengunggah foto.');
+    }
+  };
+
+  const handleGalleryUpload = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    setError('');
+
+    const remaining = Math.max(0, galleryLimit - photos.gallery.length);
+    if (remaining === 0) {
+      setError(`Batas galeri untuk paket ${plan} maksimal ${galleryLimit} foto.`);
+      return;
+    }
+
+    const accepted = files.slice(0, remaining);
+    try {
+      const compressed = await Promise.all(
+        accepted.map((file) => readAndCompressImage(file, { maxWidth: 900, quality: 0.7, maxBytes: 600_000 })),
+      );
+      setPhotos((prev) => ({
+        ...prev,
+        gallery: [...prev.gallery, ...compressed].slice(0, galleryLimit),
+      }));
+      if (files.length > remaining) {
+        setNotice(`Hanya ${remaining} foto ditambahkan sesuai batas paket (${galleryLimit} foto).`);
+      }
+    } catch (uploadError) {
+      setError(uploadError.message || 'Gagal memproses foto galeri.');
+    }
+  };
 
   const saveDraft = async () => {
     setError('');
@@ -312,6 +365,69 @@ export default function EditorTemplate({ packageAccess }) {
               <span>{color.toUpperCase()}</span>
               <button type="button" className="text-link" onClick={() => setColor(template.bg)}>Reset warna</button>
             </div>
+          </div>
+
+          <div className="editor-photos-box">
+            <div className="music-library__heading">
+              <span className="editor-section-icon">▣</span>
+              <div>
+                <h2 className="display">Foto &amp; Galeri ({photos.gallery.length}/{galleryLimit})</h2>
+                <p>Unggah foto sampul, mempelai, dan galeri momen sesuai kuota paket {plan}.</p>
+              </div>
+            </div>
+            <div className="editor-grid-3">
+              <label className="field">
+                Foto sampul
+                <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('cover', e)} />
+                {photos.cover && (
+                  <button type="button" className="text-link" onClick={() => setPhotos((p) => ({ ...p, cover: '' }))}>Hapus sampul</button>
+                )}
+              </label>
+              <label className="field">
+                Foto mempelai / tuan rumah 1
+                <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('bride', e)} />
+                {photos.bride && (
+                  <button type="button" className="text-link" onClick={() => setPhotos((p) => ({ ...p, bride: '' }))}>Hapus foto 1</button>
+                )}
+              </label>
+              <label className="field">
+                Foto mempelai / tuan rumah 2
+                <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('groom', e)} />
+                {photos.groom && (
+                  <button type="button" className="text-link" onClick={() => setPhotos((p) => ({ ...p, groom: '' }))}>Hapus foto 2</button>
+                )}
+              </label>
+            </div>
+            <label className="field">
+              Tambah foto galeri (maksimal {galleryLimit} foto)
+              <input
+                className="input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                disabled={photos.gallery.length >= galleryLimit}
+                onChange={handleGalleryUpload}
+              />
+            </label>
+            {photos.gallery.length > 0 && (
+              <div className="editor-gallery-thumbs">
+                {photos.gallery.map((src, idx) => (
+                  <div className="editor-gallery-thumb" key={`${idx}-${src.slice(0, 24)}`}>
+                    <img src={src} alt={`Galeri ${idx + 1}`} />
+                    <button
+                      type="button"
+                      aria-label={`Hapus foto galeri ${idx + 1}`}
+                      onClick={() => setPhotos((p) => ({
+                        ...p,
+                        gallery: p.gallery.filter((_, i) => i !== idx),
+                      }))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="music-library">
