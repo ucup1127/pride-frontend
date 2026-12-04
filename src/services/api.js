@@ -38,11 +38,16 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
     const t = getToken();
     if (t) headers.Authorization = `Bearer ${t}`;
   }
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('Tidak dapat terhubung ke server Pride. Periksa koneksi internet atau konfigurasi server API.');
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.message || `HTTP ${res.status}`);
   return json.data ?? json;
@@ -222,8 +227,14 @@ const mock = {
   async forgotPassword() {
     return { requested: true };
   },
+  async verifyResetToken() {
+    throw new Error('Verifikasi token reset memerlukan backend aktif.');
+  },
   async resetPassword() {
     throw new Error('Reset kata sandi memerlukan backend aktif.');
+  },
+  async changePassword() {
+    throw new Error('Ubah kata sandi memerlukan backend aktif.');
   },
   async publishUndangan(id) {
     const invitations = getDemoUndangan().map((item) =>
@@ -258,8 +269,12 @@ const real = {
     request('/auth/google', { method: 'POST', body: { credential } }),
   forgotPassword: (email) =>
     request('/auth/forgot-password', { method: 'POST', body: { email } }),
+  verifyResetToken: (token) =>
+    request(`/auth/reset-password/verify?token=${encodeURIComponent(token)}`),
   resetPassword: (data) =>
     request('/auth/reset-password', { method: 'POST', body: data }),
+  changePassword: (data) =>
+    request('/auth/change-password', { method: 'POST', body: data, auth: true }),
   me: () => request('/auth/me', { auth: true }),
 
   listTemplates: (category) =>
@@ -358,7 +373,9 @@ export const login = impl.login;
 export const register = impl.register;
 export const googleLogin = impl.googleLogin;
 export const forgotPassword = impl.forgotPassword;
+export const verifyResetToken = impl.verifyResetToken;
 export const resetPassword = impl.resetPassword;
+export const changePassword = impl.changePassword;
 export const me = impl.me;
 export const listTemplates = impl.listTemplates;
 export const detailTemplate = impl.detailTemplate;

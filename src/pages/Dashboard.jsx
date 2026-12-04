@@ -5,7 +5,7 @@ import DashboardShell from '../components/DashboardShell';
 import { TemplateCover } from '../components/TemplateCard';
 import { findTemplate } from '../data/templates';
 import { useAuth } from '../auth';
-import { listGuests, listUndangan, listWishes } from '../services/api';
+import { changePassword, listGuests, listUndangan, listWishes } from '../services/api';
 
 export default function Dashboard({ packageAccess }) {
   const { session } = useAuth();
@@ -14,6 +14,10 @@ export default function Dashboard({ packageAccess }) {
   const [wishes, setWishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwNotice, setPwNotice] = useState('');
   const accountName =
     session?.user?.name ||
     session?.user?.email?.split('@')[0] ||
@@ -65,6 +69,33 @@ export default function Dashboard({ packageAccess }) {
 
   const template = findTemplate(invitation?.templateId || 'aurelia');
   const planName = packageAccess?.package?.name || 'Paket aktif';
+
+  const onChangePassword = async (event) => {
+    event.preventDefault();
+    setPwError('');
+    setPwNotice('');
+    if (pwForm.newPassword.length < 6) {
+      setPwError('Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setPwError('Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+    setPwBusy(true);
+    try {
+      await changePassword({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      });
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPwNotice('Kata sandi akun berhasil diperbarui.');
+    } catch (err) {
+      setPwError(err.message || 'Gagal mengganti kata sandi.');
+    } finally {
+      setPwBusy(false);
+    }
+  };
 
   return (
     <DashboardShell activeMenu="ringkasan" planName={planName}>
@@ -184,6 +215,53 @@ export default function Dashboard({ packageAccess }) {
                 Lihat undangan <span aria-hidden="true">→</span>
               </Link>
             )}
+          </section>
+
+          <section id="keamanan-akun" className="dash__panel">
+            <div className="eyebrow">KEAMANAN AKUN</div>
+            <h2 className="display">Ubah kata sandi</h2>
+            <form onSubmit={onChangePassword} style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+              <label className="field">
+                Kata sandi saat ini
+                <input
+                  className="input"
+                  type="password"
+                  autoComplete="current-password"
+                  value={pwForm.currentPassword}
+                  onChange={(e) => setPwForm((prev) => ({ ...prev, currentPassword: e.target.value }))}
+                  required
+                />
+              </label>
+              <label className="field">
+                Kata sandi baru
+                <input
+                  className="input"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={pwForm.newPassword}
+                  onChange={(e) => setPwForm((prev) => ({ ...prev, newPassword: e.target.value }))}
+                  required
+                />
+              </label>
+              <label className="field">
+                Ulangi kata sandi baru
+                <input
+                  className="input"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={pwForm.confirmPassword}
+                  onChange={(e) => setPwForm((prev) => ({ ...prev, confirmPassword: e.target.value }))}
+                  required
+                />
+              </label>
+              {pwError && <p className="error-text" role="alert">{pwError}</p>}
+              {pwNotice && <p className="dash__message" role="status">{pwNotice}</p>}
+              <Button type="submit" variant="primary" size="sm" disabled={pwBusy}>
+                {pwBusy ? 'Menyimpan…' : 'Simpan kata sandi baru'}
+              </Button>
+            </form>
           </section>
         </div>
       </div>
