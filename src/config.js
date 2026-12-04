@@ -10,9 +10,9 @@ export const CONTACT = {
   email: 'hello@bypride.studio',
 };
 
-// Backend API
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+// Backend API (production-first)
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\/+$/, '');
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-// Demo mode
-export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE !== 'false';
+// Mode demo hanya aktif jika diaktifkan secara eksplisit
+export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';

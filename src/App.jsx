@@ -19,5 +19,46 @@ import Bantuan from './pages/Bantuan';
 import RequirePaidPlan from './components/RequirePaidPlan';
 import AdminPayments from './pages/AdminPayments';
 import AdminDashboard from './pages/AdminDashboard';
-function ScrollManager(){const {pathname,hash}=useLocation();useEffect(()=>{if(hash){document.getElementById(hash.slice(1))?.scrollIntoView();return;}window.scrollTo(0,0)},[pathname,hash]);return null;}
-export default function App(){return <><ScrollManager/><Routes><Route path="/" element={<Home/>}/><Route path="/acara" element={<Acara/>}/><Route path="/fitur" element={<Fitur/>}/><Route path="/paket" element={<Paket/>}/><Route path="/checkout" element={<Checkout/>}/><Route path="/katalog" element={<Katalog/>}/><Route path="/editor" element={<RequireAuth><RequirePaidPlan><EditorTemplate/></RequirePaidPlan></RequireAuth>}/><Route path="/undangan" element={<Undangan/>}/><Route path="/tutorial" element={<Tutorial/>}/><Route path="/faq" element={<FAQ/>}/><Route path="/bantuan" element={<Bantuan/>}/><Route path="/masuk" element={<Login/>}/><Route path="/dashboard" element={<RequireAuth><RequirePaidPlan><Dashboard/></RequirePaidPlan></RequireAuth>}/><Route path="/dashboard/tamu" element={<RequireAuth><RequirePaidPlan><Guests/></RequirePaidPlan></RequireAuth>}/><Route path="/admin" element={<RequireAuth><AdminDashboard/></RequireAuth>}/><Route path="/admin/payments" element={<RequireAuth><AdminPayments/></RequireAuth>}/><Route path="*" element={<NotFound/>}/></Routes></>}
+import AdminUsers from './pages/AdminUsers';
+import AdminSettings from './pages/AdminSettings';
+
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
+}
+
+export default function App() {
+  return (
+    <>
+      <ScrollManager />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/acara" element={<Acara />} />
+        <Route path="/fitur" element={<Fitur />} />
+        <Route path="/paket" element={<Paket />} />
+        <Route path="/checkout" element={<Checkout />} />
+        <Route path="/katalog" element={<Katalog />} />
+        <Route path="/editor" element={<RequireAuth><RequirePaidPlan><EditorTemplate /></RequirePaidPlan></RequireAuth>} />
+        <Route path="/undangan" element={<Undangan />} />
+        <Route path="/tutorial" element={<Tutorial />} />
+        <Route path="/faq" element={<FAQ />} />
+        <Route path="/bantuan" element={<Bantuan />} />
+        <Route path="/masuk" element={<Login />} />
+        <Route path="/dashboard" element={<RequireAuth><RequirePaidPlan><Dashboard /></RequirePaidPlan></RequireAuth>} />
+        <Route path="/dashboard/tamu" element={<RequireAuth><RequirePaidPlan><Guests /></RequirePaidPlan></RequireAuth>} />
+        <Route path="/admin" element={<RequireAuth><AdminDashboard /></RequireAuth>} />
+        <Route path="/admin/payments" element={<RequireAuth><AdminPayments /></RequireAuth>} />
+        <Route path="/admin/users" element={<RequireAuth><AdminUsers /></RequireAuth>} />
+        <Route path="/admin/settings" element={<RequireAuth><AdminSettings /></RequireAuth>} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
+  );
+}

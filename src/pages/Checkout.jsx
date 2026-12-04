@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { useAuth } from '../auth';
-import { DEMO_MODE } from '../config';
 import { formatPackagePrice, getPackage, PACKAGES } from '../data/packages';
 import {
   createManualOrder,
@@ -12,14 +11,20 @@ import {
 } from '../services/api';
 
 const STATUS_LABELS = {
-  pending: 'Menunggu transfer',
-  review: 'Transfer dilaporkan · menunggu verifikasi admin',
+  pending: 'Menunggu pembayaran',
+  review: 'Pembayaran dilaporkan · menunggu verifikasi admin',
   underpaid: 'Nominal kurang · paket belum aktif',
   overpaid: 'Nominal lebih · menunggu pemeriksaan admin',
   paid: 'Pembayaran disetujui · paket aktif',
   refunded: 'Refund telah dicatat admin',
   rejected: 'Pembayaran belum dapat diverifikasi',
   expired: 'Pesanan kedaluwarsa',
+};
+
+const METHOD_LABELS = {
+  bank_transfer: 'Transfer bank',
+  qris: 'QRIS',
+  ewallet: 'E-wallet',
 };
 
 function toLocalDateTimeValue(date) {
@@ -36,6 +41,7 @@ export default function Checkout() {
   const orderId = params.get('order');
 
   const [methods, setMethods] = useState([]);
+  const [methodsLoading, setMethodsLoading] = useState(true);
   const [method, setMethod] = useState('');
   const [phone, setPhone] = useState('');
   const [senderName, setSenderName] = useState('');
@@ -47,6 +53,7 @@ export default function Checkout() {
   const [instructions, setInstructions] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [copiedField, setCopiedField] = useState('');
 
   useEffect(() => {
     if (!session) {
@@ -60,14 +67,21 @@ export default function Checkout() {
 
   useEffect(() => {
     let active = true;
+    setMethodsLoading(true);
     getPaymentOptions()
       .then((available) => {
         if (!active) return;
         setMethods(available);
-        setMethod((current) => current || available[0]?.method || '');
+        setMethod((current) => {
+          if (current && available.some((item) => item.method === current)) return current;
+          return available[0]?.method || '';
+        });
       })
       .catch((loadError) => {
         if (active) setError(loadError.message || 'Metode pembayaran gagal dimuat.');
+      })
+      .finally(() => {
+        if (active) setMethodsLoading(false);
       });
     return () => { active = false; };
   }, []);
@@ -81,6 +95,7 @@ export default function Checkout() {
         if (active) {
           setOrder(result.order);
           setInstructions(result.instructions);
+          setTransferAmount(String(result.order.amount));
           localStorage.setItem('pride-last-order', result.order.id);
           localStorage.setItem('pride-last-order-plan', result.order.plan);
         }
@@ -96,6 +111,17 @@ export default function Checkout() {
     };
   }, [orderId, session]);
 
+  const copyText = async (field, value) => {
+    if (!value || !navigator?.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(String(value));
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(''), 2200);
+    } catch {
+      // Clipboard bisa diblokir oleh browser tertentu.
+    }
+  };
+
   const createOrder = async (event) => {
     event.preventDefault();
     setError('');
@@ -104,6 +130,7 @@ export default function Checkout() {
       const result = await createManualOrder({ plan: plan.id, paymentMethod: method, phone });
       setOrder(result.order);
       setInstructions(result.instructions);
+      setTransferAmount(String(result.order.amount));
       localStorage.setItem('pride-last-order', result.order.id);
       localStorage.setItem('pride-last-order-plan', result.order.plan);
       const next = new URLSearchParams(params);
@@ -131,7 +158,7 @@ export default function Checkout() {
       });
       setOrder(result);
     } catch (submitError) {
-      setError(submitError.message || 'Laporan transfer gagal dikirim.');
+      setError(submitError.message || 'Laporan pembayaran gagal dikirim.');
     } finally {
       setBusy(false);
     }
@@ -142,10 +169,10 @@ export default function Checkout() {
   return (
     <Layout>
       <section className="container page-head checkout-head">
-        <div className="eyebrow">PEMBAYARAN MANUAL</div>
+        <div className="eyebrow">PEMBAYARAN RESMI PRIDE</div>
         <h1 className="display page-head__title">Selesaikan pesananmu.</h1>
         <p className="lead page-head__text">
-          Transfer ke rekening atau e-wallet Pride. Paket baru aktif setelah admin memeriksa transfer.
+          Bayar melalui QRIS atau transfer bank ke rekening resmi Pride. Paket aktif setelah admin memverifikasi pembayaran.
         </p>
       </section>
 
@@ -154,28 +181,23 @@ export default function Checkout() {
           <div className="checkout-panel__heading">
             <span className="checkout-step" aria-hidden="true">01</span>
             <div>
-              <h2 className="display">{order ? 'Instruksi pembayaran' : 'Pilih cara transfer'}</h2>
-              <p>{order ? `Nomor pesanan ${order.id}` : 'Pilih transfer bank atau e-wallet.'}</p>
+              <h2 className="display">{order ? 'Instruksi pembayaran' : 'Pilih metode pembayaran'}</h2>
+              <p>{order ? `Nomor pesanan ${order.id}` : 'Pilih transfer bank atau scan QRIS.'}</p>
             </div>
           </div>
 
-          {DEMO_MODE && (
-            <div className="checkout-demo-note" role="note">
-              <span aria-hidden="true">!</span>
-              Mode demo aktif. Jangan melakukan transfer ke detail rekening demo.
-            </div>
-          )}
-
           {!order && (
             <form onSubmit={createOrder}>
-              {methods.length === 0 ? (
+              {methodsLoading ? (
+                <p className="hint" role="status">Memuat metode pembayaran…</p>
+              ) : methods.length === 0 ? (
                 <div className="error-text" role="alert">
-                  Metode pembayaran belum dikonfigurasi. Admin perlu mengisi detail rekening bank atau e-wallet di environment backend.
+                  Metode pembayaran belum diaktifkan oleh admin. Admin perlu mengisi detail rekening bank atau QRIS di Dashboard Admin → Pengaturan Pembayaran.
                 </div>
               ) : (
                 <>
                   <fieldset className="payment-methods">
-                    <legend className="sr-only">Pilih metode transfer</legend>
+                    <legend className="sr-only">Pilih metode pembayaran</legend>
                     {methods.map((option) => (
                       <label
                         className={`payment-option${method === option.method ? ' is-selected' : ''}`}
@@ -191,10 +213,12 @@ export default function Checkout() {
                         />
                         <span className="payment-option__body">
                           <span className="payment-option__title">
-                            {option.method === 'bank_transfer' ? 'Transfer bank' : 'E-wallet'} · {option.provider}
+                            {METHOD_LABELS[option.method] || option.method} · {option.provider}
                           </span>
                           <span className="payment-option__description">
-                            Transfer manual dan tunggu verifikasi admin.
+                            {option.method === 'qris'
+                              ? `Scan QRIS (${option.merchantName || 'Pride Studio'}) dan laporkan referensi transaksi.`
+                              : `Transfer ke ${option.provider} a.n. ${option.accountHolder} dan kirim bukti referensi.`}
                           </span>
                         </span>
                       </label>
@@ -216,7 +240,7 @@ export default function Checkout() {
                   </div>
 
                   <button className="btn btn--primary btn--block checkout-submit" type="submit" disabled={busy || !selectedMethod}>
-                    {busy ? 'Membuat pesanan…' : 'Tampilkan instruksi transfer'}
+                    {busy ? 'Membuat pesanan…' : 'Tampilkan instruksi pembayaran'}
                   </button>
                 </>
               )}
@@ -232,28 +256,74 @@ export default function Checkout() {
 
               {instructions && order.status === 'pending' && (
                 <>
-                  {instructions.isPlaceholder && (
-                    <p className="payment-placeholder-warning" role="alert">
-                      Rekening SeaBank ini dummy untuk pengembangan. Jangan transfer ke nomor ini.
-                    </p>
-                  )}
-                  <dl className="payment-instructions">
-                    <div><dt>Metode</dt><dd>{instructions.provider}</dd></div>
-                    <div><dt>Nomor tujuan</dt><dd>{instructions.accountNumber}</dd></div>
-                    <div><dt>Atas nama</dt><dd>{instructions.accountHolder}</dd></div>
-                    <div><dt>Nominal tepat</dt><dd><strong>{formatPackagePrice(order.amount)}</strong></dd></div>
-                    <div><dt>Batas pembayaran</dt><dd>{new Date(order.expiresAt).toLocaleString('id-ID')}</dd></div>
-                  </dl>
-                  {instructions.method === 'ewallet' && (
-                    <div className="payment-qr-placeholder" role="note">
-                      <div className="payment-qr-placeholder__visual" aria-hidden="true">
-                        <span>QR</span>
+                  {instructions.method === 'qris' ? (
+                    <div className="payment-qris-box">
+                      <div className="payment-qris-box__header">
+                        <strong>{instructions.provider} · {instructions.merchantName || 'Pride Studio'}</strong>
+                        <span>Scan menggunakan aplikasi bank atau e-wallet mana pun</span>
                       </div>
-                      <div>
-                        <strong>QR DANA akan ditambahkan</strong>
-                        <p>Placeholder ini belum bisa dipindai. Untuk sekarang, gunakan nomor DANA di atas.</p>
+                      <div className="payment-qris-box__image-wrap">
+                        <img
+                          src={instructions.qrisImageUrl}
+                          alt={`Kode QRIS ${instructions.merchantName || 'Pride Studio'}`}
+                          className="payment-qris-box__image"
+                        />
                       </div>
+                      <div className="payment-qris-box__actions">
+                        <a
+                          className="btn btn--sm"
+                          href={instructions.qrisImageUrl}
+                          download={`qris-pride-${order.id}.png`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Unduh gambar QRIS
+                        </a>
+                        <button
+                          type="button"
+                          className="btn btn--sm"
+                          onClick={() => copyText('amount', order.amount)}
+                        >
+                          {copiedField === 'amount' ? 'Nominal tersalin ✓' : `Salin nominal (${formatPackagePrice(order.amount)})`}
+                        </button>
+                      </div>
+                      <dl className="payment-instructions">
+                        <div><dt>Nominal tepat</dt><dd><strong>{formatPackagePrice(order.amount)}</strong></dd></div>
+                        <div><dt>Batas pembayaran</dt><dd>{new Date(order.expiresAt).toLocaleString('id-ID')}</dd></div>
+                      </dl>
                     </div>
+                  ) : (
+                    <dl className="payment-instructions">
+                      <div><dt>Metode</dt><dd>{METHOD_LABELS[instructions.method] || instructions.method} · {instructions.provider}</dd></div>
+                      <div>
+                        <dt>Nomor tujuan</dt>
+                        <dd className="payment-copy-row">
+                          <strong>{instructions.accountNumber}</strong>
+                          <button
+                            type="button"
+                            className="text-link"
+                            onClick={() => copyText('account', instructions.accountNumber)}
+                          >
+                            {copiedField === 'account' ? 'Tersalin ✓' : 'Salin'}
+                          </button>
+                        </dd>
+                      </div>
+                      <div><dt>Atas nama</dt><dd>{instructions.accountHolder}</dd></div>
+                      <div>
+                        <dt>Nominal tepat</dt>
+                        <dd className="payment-copy-row">
+                          <strong>{formatPackagePrice(order.amount)}</strong>
+                          <button
+                            type="button"
+                            className="text-link"
+                            onClick={() => copyText('amount', order.amount)}
+                          >
+                            {copiedField === 'amount' ? 'Tersalin ✓' : 'Salin'}
+                          </button>
+                        </dd>
+                      </div>
+                      <div><dt>Batas pembayaran</dt><dd>{new Date(order.expiresAt).toLocaleString('id-ID')}</dd></div>
+                    </dl>
                   )}
                 </>
               )}
@@ -261,9 +331,9 @@ export default function Checkout() {
               {order.status === 'pending' && (
                 <>
                   <form className="transfer-report-form" onSubmit={reportTransfer}>
-                    <h3 className="display">Sudah transfer?</h3>
+                    <h3 className="display">Sudah melakukan pembayaran?</h3>
                     <div className="field">
-                      <label htmlFor="transfer-amount">Jumlah yang ditransfer (rupiah)</label>
+                      <label htmlFor="transfer-amount">Jumlah yang dibayar (rupiah)</label>
                       <input
                         id="transfer-amount"
                         className="input"
@@ -276,52 +346,60 @@ export default function Checkout() {
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="sender-name">Nama pengirim</label>
+                      <label htmlFor="sender-name">Nama pengirim / pemilik akun</label>
                       <input id="sender-name" className="input" value={senderName} onChange={(event) => setSenderName(event.target.value)} required />
                     </div>
                     <div className="field">
-                      <label htmlFor="transfer-reference">Nomor referensi transfer</label>
-                      <input id="transfer-reference" className="input" value={reference} onChange={(event) => setReference(event.target.value)} required />
+                      <label htmlFor="transfer-reference">Nomor referensi / RRN transaksi</label>
+                      <input
+                        id="transfer-reference"
+                        className="input"
+                        placeholder="Contoh: nomor referensi mutasi atau RRN QRIS"
+                        value={reference}
+                        onChange={(event) => setReference(event.target.value)}
+                        required
+                      />
                     </div>
                     <div className="field">
-                      <label htmlFor="transfer-date">Waktu transfer</label>
+                      <label htmlFor="transfer-date">Waktu pembayaran</label>
                       <input id="transfer-date" className="input" type="datetime-local" value={transferDate} onChange={(event) => setTransferDate(event.target.value)} required />
                     </div>
                     <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
-                      {busy ? 'Mengirim laporan…' : 'Kirim laporan transfer'}
+                      {busy ? 'Mengirim konfirmasi…' : 'Kirim konfirmasi pembayaran'}
                     </button>
                   </form>
                   <p className="payment-policy">
-                    Transfer harus sesuai nominal. Jika jumlah yang diterima kurang, paket tidak akan aktif. Admin akan memeriksa transfer dan mencatat refund setelah dikurangi biaya admin aktual, jika ada.
+                    Pastikan nominal pembayaran sesuai hingga digit terakhir. Jika jumlah kurang atau lebih, admin akan menghubungi Anda dan mencatat penyesuaian/refund.
                   </p>
                 </>
               )}
 
               {order.status === 'review' && (
-                <p className="payment-policy">Admin sedang memeriksa transfer. Paket belum aktif. Status pesanan akan diperbarui di halaman ini; pemberitahuan WhatsApp bergantung pada konfigurasi layanan Pride.</p>
+                <p className="payment-policy">Admin sedang memverifikasi mutasi pembayaran Anda. Paket akan aktif otomatis begitu disetujui; halaman ini memperbarui status setiap 15 detik.</p>
               )}
               {['underpaid', 'overpaid'].includes(order.status) && (
                 <p className="payment-policy">
-                  Nominal transfer tidak sesuai dengan tagihan. Paket tidak aktif; admin akan memeriksa dan mengurus refund dengan rincian biaya aktual.
+                  Nominal yang dilaporkan tidak sesuai tagihan. Paket belum aktif; admin akan memeriksa dan mengurus tindak lanjut atau refund.
                 </p>
               )}
               {order.status === 'paid' && (
                 <div className="success-note" role="status">
                   <strong>Paket {displayedPlan.name} sudah aktif.</strong>
-                  <p>Admin telah menyetujui transfer. Kamu bisa membuka dashboard sekarang; jika pesan WhatsApp belum diterima, masuk ke akun Pride secara langsung.</p>
+                  <p>Admin telah menyetujui pembayaran Anda. Anda dapat langsung membuka dashboard dan mulai membuat undangan.</p>
                   <Link className="btn btn--primary btn--block" to="/dashboard">Buka dashboard</Link>
                 </div>
               )}
               {order.status === 'refunded' && (
                 <p className="payment-policy">
                   Refund tercatat: {formatPackagePrice(order.refundAmount || 0)}; biaya admin: {formatPackagePrice(order.adminFee || 0)}.
+                  {order.reviewNote ? ` Catatan: ${order.reviewNote}` : ''}
                 </p>
               )}
               {order.status === 'expired' && (
                 <p className="payment-policy">Pesanan kedaluwarsa. Kembali ke halaman paket untuk membuat pesanan baru.</p>
               )}
               {order.status === 'rejected' && (
-                <p className="payment-policy">Transfer belum dapat diverifikasi. Catatan admin: {order.reviewNote || 'Silakan hubungi bantuan Pride.'}</p>
+                <p className="payment-policy">Pembayaran belum dapat diverifikasi. Catatan admin: {order.reviewNote || 'Silakan hubungi bantuan Pride.'}</p>
               )}
             </div>
           )}
@@ -335,12 +413,12 @@ export default function Checkout() {
           <p>Website undangan digital Pride</p>
           <div className="summary-divider" />
           <div className="summary-total">
-            <span>Total transfer</span>
+            <span>Total pembayaran</span>
             <strong>{formatPackagePrice(order?.amount ?? displayedPlan.price)}</strong>
           </div>
           <Link to="/paket" className="text-link">← Ubah paket</Link>
           <div className="summary-secure">
-            Transfer diverifikasi admin. Paket tidak aktif sebelum disetujui.
+            Pembayaran diverifikasi langsung oleh admin Pride sebelum paket diaktifkan.
           </div>
         </aside>
       </section>

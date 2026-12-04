@@ -200,7 +200,25 @@ const mock = {
   async approveAdminOrder() {
     throw new Error('Panel admin memerlukan backend aktif.');
   },
+  async rejectAdminOrder() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
   async refundAdminOrder() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
+  async listAdminUsers() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
+  async updateAdminUserRole() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
+  async listAdminInvitations() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
+  async getAdminPaymentSettings() {
+    throw new Error('Panel admin memerlukan backend aktif.');
+  },
+  async updateAdminPaymentSettings() {
     throw new Error('Panel admin memerlukan backend aktif.');
   },
 };
@@ -266,8 +284,30 @@ const real = {
   },
   approveAdminOrder: (id) =>
     request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: true }),
+  rejectAdminOrder: (id, data) =>
+    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/reject`, { method: 'POST', body: data, auth: true }),
   refundAdminOrder: (id, data) =>
     request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: data, auth: true }),
+  listAdminUsers: (filters = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+    });
+    return request(`/manual-payment/admin/users?${query.toString()}`, { auth: true });
+  },
+  updateAdminUserRole: (id, role) =>
+    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', body: { role }, auth: true }),
+  listAdminInvitations: (filters = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+    });
+    return request(`/manual-payment/admin/invitations?${query.toString()}`, { auth: true });
+  },
+  getAdminPaymentSettings: () =>
+    request('/manual-payment/admin/payment-settings', { auth: true }),
+  updateAdminPaymentSettings: (data) =>
+    request('/manual-payment/admin/payment-settings', { method: 'PUT', body: data, auth: true }),
 };
 
 const impl = DEMO_MODE ? mock : real;
@@ -298,4 +338,10 @@ export const getPackageAccess = impl.getPackageAccess;
 export const listAdminOrders = impl.listAdminOrders;
 export const getAdminSummary = impl.getAdminSummary;
 export const approveAdminOrder = impl.approveAdminOrder;
+export const rejectAdminOrder = impl.rejectAdminOrder;
 export const refundAdminOrder = impl.refundAdminOrder;
+export const listAdminUsers = impl.listAdminUsers;
+export const updateAdminUserRole = impl.updateAdminUserRole;
+export const listAdminInvitations = impl.listAdminInvitations;
+export const getAdminPaymentSettings = impl.getAdminPaymentSettings;
+export const updateAdminPaymentSettings = impl.updateAdminPaymentSettings;
