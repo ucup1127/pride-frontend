@@ -83,7 +83,7 @@ export default function AdminLogin() {
           <p>
             {requiresTotp
               ? 'Masukkan 6 digit kode OTP dari aplikasi Authenticator (Google Authenticator / Authy) Anda.'
-              : 'Sesi admin terisolasi, berbatas waktu, dan dilindungi penguncian otomatis.'}
+              : 'Masuk menggunakan akun administrator Pride yang terdaftar.'}
           </p>
         </div>
 
@@ -175,12 +175,6 @@ export default function AdminLogin() {
             </button>
           )}
         </form>
-
-        <div className="adm-auth-security-badges">
-          <span>• Terisolasi dari akun tamu</span>
-          <span>• Lockout 5x gagal</span>
-          <span>• Audit log aktif</span>
-        </div>
 
         <div className="adm-auth-footer">
           <Link to="/lupa-sandi">Lupa kata sandi?</Link>

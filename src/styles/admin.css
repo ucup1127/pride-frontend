@@ -1221,14 +1221,6 @@
   font-weight: 500;
 }
 
-.adm-auth-security-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 11px;
-  color: #6b7280;
-}
-
 .adm-auth-footer {
   display: flex;
   justify-content: center;
