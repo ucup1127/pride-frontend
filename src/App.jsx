@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { RequireAuth } from './auth';
+import { RequireAdmin, RequireAuth } from './auth';
 import Home from './pages/Home';
 import Katalog from './pages/Katalog';
 import Undangan from './pages/Undangan';
@@ -21,6 +21,7 @@ import AdminPayments from './pages/AdminPayments';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminUsers from './pages/AdminUsers';
 import AdminSettings from './pages/AdminSettings';
+import AdminLogin from './pages/AdminLogin';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 
@@ -59,10 +60,11 @@ export default function App() {
         <Route path="/reset-sandi" element={<ResetPassword />} />
         <Route path="/dashboard" element={<RequireAuth><RequirePaidPlan><Dashboard /></RequirePaidPlan></RequireAuth>} />
         <Route path="/dashboard/tamu" element={<RequireAuth><RequirePaidPlan><Guests /></RequirePaidPlan></RequireAuth>} />
-        <Route path="/admin" element={<RequireAuth><AdminDashboard /></RequireAuth>} />
-        <Route path="/admin/payments" element={<RequireAuth><AdminPayments /></RequireAuth>} />
-        <Route path="/admin/users" element={<RequireAuth><AdminUsers /></RequireAuth>} />
-        <Route path="/admin/settings" element={<RequireAuth><AdminSettings /></RequireAuth>} />
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin" element={<RequireAdmin><AdminDashboard /></RequireAdmin>} />
+        <Route path="/admin/payments" element={<RequireAdmin><AdminPayments /></RequireAdmin>} />
+        <Route path="/admin/users" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+        <Route path="/admin/settings" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>

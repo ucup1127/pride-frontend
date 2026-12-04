@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import AdminNav, { AdminAccessDenied } from '../components/AdminNav';
-import Layout from '../components/Layout';
+import { useNavigate } from 'react-router-dom';
+import QRCode from 'qrcode';
 import { useAuth } from '../auth';
+import AdminShell from '../components/AdminShell';
 import {
+  disableAdmin2FA,
+  enableAdmin2FA,
   getAdminPaymentSettings,
   getAdminSummary,
+  setupAdmin2FA,
   updateAdminPaymentSettings,
 } from '../services/api';
 
@@ -24,15 +28,22 @@ const EMPTY_FORM = {
 };
 
 export default function AdminSettings() {
-  const { session } = useAuth();
-  const isAdmin = session?.user?.role === 'admin';
+  const navigate = useNavigate();
+  const { adminSession, updateAdminUser, signOutAdmin } = useAuth();
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [pendingReviews, setPendingReviews] = useState(0);
-  const [source, setSource] = useState('');
-  const [loading, setLoading] = useState(isAdmin);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // 2FA TOTP state
+  const totpEnabled = Boolean(adminSession?.user?.totpEnabled);
+  const [totpSetup, setTotpSetup] = useState(null); // { secret, qrDataUrl }
+  const [totpCode, setTotpCode] = useState('');
+  const [disableForm, setDisableForm] = useState({ password: '', totpCode: '' });
+  const [securityBusy, setSecurityBusy] = useState(false);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -56,18 +67,17 @@ export default function AdminSettings() {
         ewalletNumber: settings.ewalletNumber || '',
         ewalletAccountHolder: settings.ewalletAccountHolder || '',
       });
-      setSource(settings.source || '');
       setPendingReviews(summary.pendingReviews || 0);
     } catch (err) {
-      setError(err.message || 'Pengaturan pembayaran gagal dimuat.');
+      setError(err.message || 'Pengaturan gagal dimuat.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (isAdmin) loadSettings();
-  }, [isAdmin, loadSettings]);
+    loadSettings();
+  }, [loadSettings]);
 
   const handleQrisFileUpload = (event) => {
     const file = event.target.files?.[0];
@@ -90,219 +100,369 @@ export default function AdminSettings() {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmitPayment = async (event) => {
     event.preventDefault();
     setSaving(true);
     setError('');
     setNotice('');
     try {
-      const saved = await updateAdminPaymentSettings(form);
-      setSource(saved.source || 'database');
-      setNotice('Pengaturan rekening bank & QRIS berhasil disimpan dan langsung aktif di halaman Checkout.');
+      await updateAdminPaymentSettings(form);
+      setNotice('Pengaturan rekening bank & QRIS berhasil disimpan dan aktif di halaman Checkout.');
     } catch (err) {
-      setError(err.message || 'Pengaturan gagal disimpan.');
+      setError(err.message || 'Pengaturan pembayaran gagal disimpan.');
     } finally {
       setSaving(false);
     }
   };
 
-  if (!isAdmin) return <AdminAccessDenied />;
+  const handleStart2FA = async () => {
+    setSecurityBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await setupAdmin2FA();
+      const qrDataUrl = await QRCode.toDataURL(res.otpAuthUri, { width: 220, margin: 1 });
+      setTotpSetup({ secret: res.secret, qrDataUrl });
+      setTotpCode('');
+    } catch (err) {
+      setError(err.message || 'Gagal menyiapkan 2FA Authenticator.');
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const handleEnable2FA = async (event) => {
+    event.preventDefault();
+    setSecurityBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await enableAdmin2FA(totpCode.trim());
+      updateAdminUser({ totpEnabled: true });
+      setTotpSetup(null);
+      setTotpCode('');
+      setNotice('2FA Authenticator berhasil diaktifkan! Login admin berikutnya wajib memasukkan kode 6 digit.');
+    } catch (err) {
+      setError(err.message || 'Gagal mengaktifkan 2FA.');
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const handleDisable2FA = async (event) => {
+    event.preventDefault();
+    setSecurityBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await disableAdmin2FA(disableForm);
+      updateAdminUser({ totpEnabled: false });
+      setDisableForm({ password: '', totpCode: '' });
+      setNotice('2FA Authenticator dinonaktifkan.');
+    } catch (err) {
+      setError(err.message || 'Gagal menonaktifkan 2FA.');
+    } finally {
+      setSecurityBusy(false);
+    }
+  };
+
+  const handleRevokeAllSessions = async () => {
+    setSecurityBusy(true);
+    await signOutAdmin({ revokeServer: true });
+    navigate('/admin/login', { replace: true });
+  };
 
   return (
-    <Layout>
-      <section className="container admin-dashboard">
-        <AdminNav pendingReviews={pendingReviews} />
+    <AdminShell pendingReviews={pendingReviews} onRefresh={loadSettings} refreshing={loading}>
+      <div className="adm-greeting">
+        <div>
+          <h1>Pengaturan Rekening, QRIS &amp; Keamanan</h1>
+          <p>Atur rekening pembayaran resmi Anda dan proteksi 2FA Authenticator untuk console pemilik.</p>
+        </div>
+      </div>
 
-        <header className="admin-dashboard__header">
-          <div>
-            <div className="eyebrow">AREA ADMIN · PENGATURAN PRODUCTION</div>
-            <h1 className="display">Rekening bank &amp; QRIS.</h1>
-            <p>
-              Atur rekening bank pribadi/bisnis dan gambar QRIS yang langsung tampil di halaman checkout pelanggan.
-              {source === 'database' ? ' (Tersimpan di database)' : ''}
-            </p>
-          </div>
-        </header>
+      {error && <div className="adm-alert adm-alert--error" role="alert">{error}</div>}
+      {notice && <div className="adm-alert adm-alert--ok" role="status">{notice}</div>}
 
-        {error && <p className="error-text" role="alert">{error}</p>}
-        {notice && <p className="admin-payments__notice" role="status">{notice}</p>}
+      {loading ? (
+        <div className="adm-card"><p className="adm-empty-inline">Memuat pengaturan…</p></div>
+      ) : (
+        <div className="adm-settings-layout">
+          <form className="adm-card adm-settings-form" onSubmit={handleSubmitPayment}>
+            <div className="adm-settings-block">
+              <label className="adm-switch">
+                <input
+                  type="checkbox"
+                  checked={form.bankEnabled}
+                  onChange={(e) => setForm((f) => ({ ...f, bankEnabled: e.target.checked }))}
+                />
+                <span>
+                  <strong>Aktifkan Transfer Bank</strong>
+                  <small>Tampilkan nomor rekening bank milik Anda di halaman Checkout.</small>
+                </span>
+              </label>
 
-        {loading ? (
-          <p className="admin-dashboard__empty" role="status">Memuat pengaturan…</p>
-        ) : (
-          <div className="admin-settings-grid">
-            <form className="admin-dashboard__orders admin-settings-form" onSubmit={handleSubmit}>
-              <div className="admin-settings-section">
-                <label className="admin-switch">
+              <div className="adm-inline-grid-2">
+                <label className="adm-field">
+                  <span>Nama Bank</span>
                   <input
-                    type="checkbox"
-                    checked={form.bankEnabled}
-                    onChange={(e) => setForm((f) => ({ ...f, bankEnabled: e.target.checked }))}
+                    placeholder="BCA, Mandiri, BRI, BNI, SeaBank"
+                    value={form.bankName}
+                    onChange={(e) => setForm((f) => ({ ...f, bankName: e.target.value }))}
+                    required={form.bankEnabled}
                   />
-                  <span><strong>Aktifkan Transfer Bank</strong><small>Tampilkan nomor rekening bank Anda di checkout.</small></span>
                 </label>
+                <label className="adm-field">
+                  <span>Nomor Rekening</span>
+                  <input
+                    placeholder="Masukkan nomor rekening asli"
+                    value={form.bankAccountNumber}
+                    onChange={(e) => setForm((f) => ({ ...f, bankAccountNumber: e.target.value }))}
+                    required={form.bankEnabled}
+                  />
+                </label>
+              </div>
+              <label className="adm-field">
+                <span>Atas Nama Pemilik Rekening</span>
+                <input
+                  placeholder="Nama sesuai buku tabungan"
+                  value={form.bankAccountHolder}
+                  onChange={(e) => setForm((f) => ({ ...f, bankAccountHolder: e.target.value }))}
+                  required={form.bankEnabled}
+                />
+              </label>
+            </div>
 
-                <div className="admin-settings-fields">
-                  <label className="field">
-                    Nama Bank
+            <div className="adm-settings-block">
+              <label className="adm-switch">
+                <input
+                  type="checkbox"
+                  checked={form.qrisEnabled}
+                  onChange={(e) => setForm((f) => ({ ...f, qrisEnabled: e.target.checked }))}
+                />
+                <span>
+                  <strong>Aktifkan QRIS</strong>
+                  <small>Unggah gambar QRIS merchant/bank Anda agar langsung bisa di-scan pembeli.</small>
+                </span>
+              </label>
+
+              <div className="adm-inline-grid-2">
+                <label className="adm-field">
+                  <span>Nama Merchant QRIS</span>
+                  <input
+                    placeholder="Pride Studio"
+                    value={form.qrisMerchantName}
+                    onChange={(e) => setForm((f) => ({ ...f, qrisMerchantName: e.target.value }))}
+                  />
+                </label>
+                <label className="adm-field">
+                  <span>Unggah Gambar QRIS (PNG/JPG/WEBP, maks 1,5 MB)</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleQrisFileUpload}
+                  />
+                </label>
+              </div>
+              <label className="adm-field">
+                <span>Atau URL Gambar QRIS</span>
+                <input
+                  placeholder="https://... atau data:image/..."
+                  value={form.qrisImageUrl}
+                  onChange={(e) => setForm((f) => ({ ...f, qrisImageUrl: e.target.value }))}
+                  required={form.qrisEnabled}
+                />
+              </label>
+            </div>
+
+            <div className="adm-settings-block">
+              <label className="adm-switch">
+                <input
+                  type="checkbox"
+                  checked={form.ewalletEnabled}
+                  onChange={(e) => setForm((f) => ({ ...f, ewalletEnabled: e.target.checked }))}
+                />
+                <span>
+                  <strong>Aktifkan E-Wallet (Opsional)</strong>
+                  <small>DANA, GoPay, OVO, atau ShopeePay.</small>
+                </span>
+              </label>
+
+              {form.ewalletEnabled && (
+                <div className="adm-inline-grid-2">
+                  <label className="adm-field">
+                    <span>Nama E-Wallet</span>
                     <input
-                      className="input"
-                      placeholder="Contoh: BCA, Mandiri, BRI, BNI, SeaBank"
-                      value={form.bankName}
-                      onChange={(e) => setForm((f) => ({ ...f, bankName: e.target.value }))}
-                      required={form.bankEnabled}
+                      placeholder="DANA / GoPay"
+                      value={form.ewalletName}
+                      onChange={(e) => setForm((f) => ({ ...f, ewalletName: e.target.value }))}
+                      required={form.ewalletEnabled}
                     />
                   </label>
-                  <label className="field">
-                    Nomor Rekening
+                  <label className="adm-field">
+                    <span>Nomor E-Wallet</span>
                     <input
-                      className="input"
-                      placeholder="Masukkan nomor rekening asli Anda"
-                      value={form.bankAccountNumber}
-                      onChange={(e) => setForm((f) => ({ ...f, bankAccountNumber: e.target.value }))}
-                      required={form.bankEnabled}
+                      placeholder="08xxxxxxxxxx"
+                      value={form.ewalletNumber}
+                      onChange={(e) => setForm((f) => ({ ...f, ewalletNumber: e.target.value }))}
+                      required={form.ewalletEnabled}
                     />
                   </label>
-                  <label className="field">
-                    Atas Nama Pemilik Rekening
+                  <label className="adm-field">
+                    <span>Atas Nama</span>
                     <input
-                      className="input"
-                      placeholder="Nama sesuai buku tabungan"
-                      value={form.bankAccountHolder}
-                      onChange={(e) => setForm((f) => ({ ...f, bankAccountHolder: e.target.value }))}
-                      required={form.bankEnabled}
+                      value={form.ewalletAccountHolder}
+                      onChange={(e) => setForm((f) => ({ ...f, ewalletAccountHolder: e.target.value }))}
+                      required={form.ewalletEnabled}
                     />
                   </label>
                 </div>
-              </div>
+              )}
+            </div>
 
-              <div className="admin-settings-section">
-                <label className="admin-switch">
-                  <input
-                    type="checkbox"
-                    checked={form.qrisEnabled}
-                    onChange={(e) => setForm((f) => ({ ...f, qrisEnabled: e.target.checked }))}
-                  />
-                  <span><strong>Aktifkan QRIS</strong><small>Unggah gambar QRIS merchant/bank Anda agar bisa langsung di-scan pembeli.</small></span>
-                </label>
+            <button type="submit" className="adm-btn-dark" disabled={saving}>
+              {saving ? 'Menyimpan…' : 'Simpan Pengaturan Pembayaran'}
+            </button>
+          </form>
 
-                <div className="admin-settings-fields">
-                  <label className="field">
-                    Nama Merchant QRIS
-                    <input
-                      className="input"
-                      placeholder="Contoh: Pride Studio"
-                      value={form.qrisMerchantName}
-                      onChange={(e) => setForm((f) => ({ ...f, qrisMerchantName: e.target.value }))}
-                    />
-                  </label>
-                  <label className="field">
-                    Unggah Gambar QRIS (PNG/JPG/WEBP, maks 1,5 MB)
-                    <input
-                      className="input"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                      onChange={handleQrisFileUpload}
-                    />
-                  </label>
-                  <label className="field">
-                    Atau URL Gambar QRIS
-                    <input
-                      className="input"
-                      placeholder="https://... atau data:image/..."
-                      value={form.qrisImageUrl}
-                      onChange={(e) => setForm((f) => ({ ...f, qrisImageUrl: e.target.value }))}
-                      required={form.qrisEnabled}
-                    />
-                  </label>
+          <div className="adm-settings-side">
+            <article className="adm-card">
+              <div className="adm-card-head">
+                <div>
+                  <h3>Pratinjau Checkout</h3>
+                  <p>Tampilan yang dilihat pelanggan</p>
                 </div>
               </div>
-
-              <div className="admin-settings-section">
-                <label className="admin-switch">
-                  <input
-                    type="checkbox"
-                    checked={form.ewalletEnabled}
-                    onChange={(e) => setForm((f) => ({ ...f, ewalletEnabled: e.target.checked }))}
-                  />
-                  <span><strong>Aktifkan E-Wallet (Opsional)</strong><small>Misalnya DANA, OVO, GoPay, atau ShopeePay.</small></span>
-                </label>
-
-                {form.ewalletEnabled && (
-                  <div className="admin-settings-fields">
-                    <label className="field">
-                      Nama E-Wallet
-                      <input
-                        className="input"
-                        placeholder="Contoh: DANA / GoPay"
-                        value={form.ewalletName}
-                        onChange={(e) => setForm((f) => ({ ...f, ewalletName: e.target.value }))}
-                        required={form.ewalletEnabled}
-                      />
-                    </label>
-                    <label className="field">
-                      Nomor E-Wallet
-                      <input
-                        className="input"
-                        placeholder="08xxxxxxxxxx"
-                        value={form.ewalletNumber}
-                        onChange={(e) => setForm((f) => ({ ...f, ewalletNumber: e.target.value }))}
-                        required={form.ewalletEnabled}
-                      />
-                    </label>
-                    <label className="field">
-                      Atas Nama
-                      <input
-                        className="input"
-                        value={form.ewalletAccountHolder}
-                        onChange={(e) => setForm((f) => ({ ...f, ewalletAccountHolder: e.target.value }))}
-                        required={form.ewalletEnabled}
-                      />
-                    </label>
-                  </div>
-                )}
-              </div>
-
-              <button type="submit" className="btn btn--primary" disabled={saving}>
-                {saving ? 'Menyimpan pengaturan…' : 'Simpan pengaturan pembayaran'}
-              </button>
-            </form>
-
-            <aside className="admin-dashboard__orders admin-settings-preview">
-              <div className="eyebrow">PRATINJAU CHECKOUT</div>
-              <h2 className="display">Tampilan di pembeli</h2>
 
               {form.bankEnabled && (
-                <dl className="payment-instructions">
-                  <div><dt>Metode</dt><dd>Transfer bank · {form.bankName || '—'}</dd></div>
-                  <div><dt>Nomor rekening</dt><dd><strong>{form.bankAccountNumber || '—'}</strong></dd></div>
-                  <div><dt>Atas nama</dt><dd>{form.bankAccountHolder || '—'}</dd></div>
-                </dl>
+                <div className="adm-preview-box">
+                  <div><span>Bank</span><strong>{form.bankName || '—'}</strong></div>
+                  <div><span>No. Rekening</span><strong>{form.bankAccountNumber || '—'}</strong></div>
+                  <div><span>Atas Nama</span><strong>{form.bankAccountHolder || '—'}</strong></div>
+                </div>
               )}
 
               {form.qrisEnabled && (
-                <div className="payment-qris-box" style={{ marginTop: 14 }}>
-                  <div className="payment-qris-box__header">
-                    <strong>{form.qrisLabel || 'QRIS'} · {form.qrisMerchantName || 'Pride Studio'}</strong>
-                    <span>Pratinjau gambar QRIS</span>
-                  </div>
+                <div className="adm-qris-preview">
+                  <strong>{form.qrisLabel || 'QRIS'} · {form.qrisMerchantName || 'Pride Studio'}</strong>
                   {form.qrisImageUrl ? (
-                    <div className="payment-qris-box__image-wrap">
-                      <img src={form.qrisImageUrl} alt="Pratinjau QRIS" className="payment-qris-box__image" />
-                    </div>
+                    <img src={form.qrisImageUrl} alt="Pratinjau QRIS" />
                   ) : (
-                    <p className="admin-dashboard__empty">Belum ada gambar QRIS dipilih.</p>
+                    <p className="adm-empty-inline">Belum ada gambar QRIS dipilih.</p>
                   )}
                 </div>
               )}
 
               {!form.bankEnabled && !form.qrisEnabled && !form.ewalletEnabled && (
-                <p className="admin-dashboard__empty">Aktifkan minimal satu metode pembayaran.</p>
+                <p className="adm-empty-inline">Aktifkan minimal satu metode pembayaran.</p>
               )}
-            </aside>
+            </article>
+
+            {/* 2FA & Security Console */}
+            <article id="keamanan-2fa" className="adm-card">
+              <div className="adm-card-head">
+                <div>
+                  <h3>Keamanan Admin &amp; 2FA</h3>
+                  <p>Proteksi login 2 langkah dengan aplikasi Authenticator</p>
+                </div>
+                <span className={`adm-status-dot ${totpEnabled ? 'adm-status-dot--paid' : 'adm-status-dot--pending'}`}>
+                  <i />
+                  {totpEnabled ? '2FA Aktif' : 'Belum Aktif'}
+                </span>
+              </div>
+
+              {!totpEnabled && !totpSetup && (
+                <div className="adm-stack">
+                  <p className="adm-security-note">
+                    Aktifkan TOTP 2FA (Google Authenticator / Authy) agar pencuri kata sandi tetap tidak bisa masuk ke ruang pemilik.
+                  </p>
+                  <button
+                    type="button"
+                    className="adm-btn-coral"
+                    disabled={securityBusy}
+                    onClick={handleStart2FA}
+                  >
+                    {securityBusy ? 'Menyiapkan…' : 'Aktifkan 2FA Authenticator'}
+                  </button>
+                </div>
+              )}
+
+              {!totpEnabled && totpSetup && (
+                <form className="adm-stack" onSubmit={handleEnable2FA}>
+                  <div className="adm-qris-preview">
+                    <img src={totpSetup.qrDataUrl} alt="QR Code 2FA Authenticator" />
+                    <small>Atau masukkan kunci manual:</small>
+                    <code>{totpSetup.secret}</code>
+                  </div>
+                  <label className="adm-field">
+                    <span>Masukkan kode 6 digit dari aplikasi</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      placeholder="000000"
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      required
+                    />
+                  </label>
+                  <div className="adm-row-actions">
+                    <button type="submit" className="adm-btn-dark" disabled={securityBusy}>
+                      {securityBusy ? 'Memverifikasi…' : 'Verifikasi & Aktifkan'}
+                    </button>
+                    <button type="button" className="adm-btn-ghost" onClick={() => setTotpSetup(null)}>
+                      Batal
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {totpEnabled && (
+                <form className="adm-stack" onSubmit={handleDisable2FA}>
+                  <p className="adm-security-note">
+                    2FA aktif. Masukkan kata sandi dan kode 6 digit bila ingin menonaktifkannya.
+                  </p>
+                  <label className="adm-field">
+                    <span>Kata sandi saat ini</span>
+                    <input
+                      type="password"
+                      value={disableForm.password}
+                      onChange={(e) => setDisableForm((p) => ({ ...p, password: e.target.value }))}
+                      required
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span>Kode 6 digit Authenticator</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={disableForm.totpCode}
+                      onChange={(e) => setDisableForm((p) => ({ ...p, totpCode: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                      required
+                    />
+                  </label>
+                  <button type="submit" className="adm-btn-ghost" disabled={securityBusy}>
+                    {securityBusy ? 'Memproses…' : 'Nonaktifkan 2FA'}
+                  </button>
+                </form>
+              )}
+
+              <div className="adm-session-revoke">
+                <button
+                  type="button"
+                  className="adm-btn-ghost adm-btn-full"
+                  disabled={securityBusy}
+                  onClick={handleRevokeAllSessions}
+                >
+                  Cabut Semua Sesi Admin &amp; Keluar
+                </button>
+              </div>
+            </article>
           </div>
-        )}
-      </section>
-    </Layout>
+        </div>
+      )}
+    </AdminShell>
   );
 }

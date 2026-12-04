@@ -2,6 +2,7 @@ import { API_BASE_URL, DEMO_MODE } from '../config';
 import { TEMPLATES } from '../data/templates';
 
 const TOKEN_KEY = 'pride_token';
+const ADMIN_TOKEN_KEY = 'pride_admin_token';
 const DEMO_UNDANGAN_KEY = 'pride_demo_undangan';
 const DEMO_GUESTS_KEY = 'pride_demo_guests';
 const DEMO_ORDERS_KEY = 'pride_demo_orders';
@@ -12,6 +13,22 @@ const DEMO_PAYMENT_OPTIONS = [
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t) =>
   t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY);
+
+export const getAdminToken = () => {
+  try {
+    return window.sessionStorage.getItem(ADMIN_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+export const setAdminToken = (t) => {
+  try {
+    if (t) window.sessionStorage.setItem(ADMIN_TOKEN_KEY, t);
+    else window.sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {
+    // Abaikan jika sessionStorage diblokir
+  }
+};
 
 function getDemoUndangan() {
   const saved = JSON.parse(localStorage.getItem(DEMO_UNDANGAN_KEY) || 'null');
@@ -34,7 +51,10 @@ function getDemoOrders() {
 
 async function request(path, { method = 'GET', body, auth = false } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  if (auth) {
+  if (auth === 'admin') {
+    const t = getAdminToken();
+    if (t) headers.Authorization = `Bearer ${t}`;
+  } else if (auth) {
     const t = getToken();
     if (t) headers.Authorization = `Bearer ${t}`;
   }
@@ -224,6 +244,30 @@ const mock = {
   async assignAdminUserPackage() {
     throw new Error('Panel admin memerlukan backend aktif.');
   },
+  async getAdminAuthConfig() {
+    return { requiresSecurityCode: false };
+  },
+  async adminLogin() {
+    throw new Error('Portal admin memerlukan backend aktif.');
+  },
+  async getAdminSession() {
+    throw new Error('Portal admin memerlukan backend aktif.');
+  },
+  async adminLogout() {
+    return { loggedOut: true };
+  },
+  async setupAdmin2FA() {
+    throw new Error('Portal admin memerlukan backend aktif.');
+  },
+  async enableAdmin2FA() {
+    throw new Error('Portal admin memerlukan backend aktif.');
+  },
+  async disableAdmin2FA() {
+    throw new Error('Portal admin memerlukan backend aktif.');
+  },
+  async listAdminAuditLogs() {
+    throw new Error('Portal admin memerlukan backend aktif.');
+  },
   async forgotPassword() {
     return { requested: true };
   },
@@ -327,44 +371,60 @@ const real = {
       auth: true,
     }),
   getPackageAccess: () => request('/manual-payment/access', { auth: true }),
-  getAdminSummary: () => request('/manual-payment/admin/summary', { auth: true }),
+  getAdminAuthConfig: () => request('/auth/admin/config'),
+  adminLogin: (data) => request('/auth/admin/login', { method: 'POST', body: data }),
+  getAdminSession: () => request('/auth/admin/session', { auth: 'admin' }),
+  adminLogout: () => request('/auth/admin/logout', { method: 'POST', auth: 'admin' }),
+  setupAdmin2FA: () => request('/auth/admin/2fa/setup', { method: 'POST', auth: 'admin' }),
+  enableAdmin2FA: (totpCode) =>
+    request('/auth/admin/2fa/enable', { method: 'POST', body: { totpCode }, auth: 'admin' }),
+  disableAdmin2FA: (data) =>
+    request('/auth/admin/2fa/disable', { method: 'POST', body: data, auth: 'admin' }),
+  getAdminSummary: () => request('/manual-payment/admin/summary', { auth: 'admin' }),
   listAdminOrders: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
     });
-    return request(`/manual-payment/admin/orders?${query.toString()}`, { auth: true });
+    return request(`/manual-payment/admin/orders?${query.toString()}`, { auth: 'admin' });
   },
   approveAdminOrder: (id) =>
-    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: true }),
+    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: 'admin' }),
   rejectAdminOrder: (id, data) =>
-    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/reject`, { method: 'POST', body: data, auth: true }),
+    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/reject`, { method: 'POST', body: data, auth: 'admin' }),
   refundAdminOrder: (id, data) =>
-    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: data, auth: true }),
+    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: data, auth: 'admin' }),
   listAdminUsers: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
     });
-    return request(`/manual-payment/admin/users?${query.toString()}`, { auth: true });
+    return request(`/manual-payment/admin/users?${query.toString()}`, { auth: 'admin' });
   },
   updateAdminUserRole: (id, role) =>
-    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', body: { role }, auth: true }),
+    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', body: { role }, auth: 'admin' }),
   createAdminResetLink: (id) =>
-    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', auth: true }),
+    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', auth: 'admin' }),
   assignAdminUserPackage: (id, plan) =>
-    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/package`, { method: 'POST', body: { plan }, auth: true }),
+    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/package`, { method: 'POST', body: { plan }, auth: 'admin' }),
   listAdminInvitations: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
     });
-    return request(`/manual-payment/admin/invitations?${query.toString()}`, { auth: true });
+    return request(`/manual-payment/admin/invitations?${query.toString()}`, { auth: 'admin' });
   },
   getAdminPaymentSettings: () =>
-    request('/manual-payment/admin/payment-settings', { auth: true }),
+    request('/manual-payment/admin/payment-settings', { auth: 'admin' }),
   updateAdminPaymentSettings: (data) =>
-    request('/manual-payment/admin/payment-settings', { method: 'PUT', body: data, auth: true }),
+    request('/manual-payment/admin/payment-settings', { method: 'PUT', body: data, auth: 'admin' }),
+  listAdminAuditLogs: (filters = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+    });
+    return request(`/manual-payment/admin/audit-logs?${query.toString()}`, { auth: 'admin' });
+  },
 };
 
 const impl = DEMO_MODE ? mock : real;
@@ -400,6 +460,13 @@ export const getManualOrder = impl.getManualOrder;
 export const cancelManualOrder = impl.cancelManualOrder;
 export const submitManualTransfer = impl.submitManualTransfer;
 export const getPackageAccess = impl.getPackageAccess;
+export const getAdminAuthConfig = impl.getAdminAuthConfig;
+export const adminLogin = impl.adminLogin;
+export const getAdminSession = impl.getAdminSession;
+export const adminLogout = impl.adminLogout;
+export const setupAdmin2FA = impl.setupAdmin2FA;
+export const enableAdmin2FA = impl.enableAdmin2FA;
+export const disableAdmin2FA = impl.disableAdmin2FA;
 export const listAdminOrders = impl.listAdminOrders;
 export const getAdminSummary = impl.getAdminSummary;
 export const approveAdminOrder = impl.approveAdminOrder;
@@ -412,3 +479,4 @@ export const assignAdminUserPackage = impl.assignAdminUserPackage;
 export const listAdminInvitations = impl.listAdminInvitations;
 export const getAdminPaymentSettings = impl.getAdminPaymentSettings;
 export const updateAdminPaymentSettings = impl.updateAdminPaymentSettings;
+export const listAdminAuditLogs = impl.listAdminAuditLogs;

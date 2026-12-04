@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import AdminNav, { AdminAccessDenied } from '../components/AdminNav';
-import Layout from '../components/Layout';
 import { useAuth } from '../auth';
+import AdminShell from '../components/AdminShell';
 import { getPackage } from '../data/packages';
 import {
   assignAdminUserPackage,
@@ -15,9 +14,8 @@ import {
 const PAGE_SIZE = 20;
 
 export default function AdminUsers() {
-  const { session } = useAuth();
-  const isAdmin = session?.user?.role === 'admin';
-  const currentUserId = session?.user?.id;
+  const { adminSession } = useAuth();
+  const currentUserId = adminSession?.user?.id;
 
   const [tab, setTab] = useState('users');
   const [pendingReviews, setPendingReviews] = useState(0);
@@ -37,7 +35,7 @@ export default function AdminUsers() {
   const [invQueryInput, setInvQueryInput] = useState('');
   const [invQuery, setInvQuery] = useState('');
 
-  const [loading, setLoading] = useState(isAdmin);
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -51,8 +49,8 @@ export default function AdminUsers() {
         listAdminUsers({ search: userQuery, page: userPage, pageSize: PAGE_SIZE }),
       ]);
       setPendingReviews(summary.pendingReviews || 0);
-      setUsers(res.users);
-      setUserTotal(res.total);
+      setUsers(res.users || []);
+      setUserTotal(res.total || 0);
     } catch (err) {
       setError(err.message || 'Daftar pengguna gagal dimuat.');
     } finally {
@@ -69,8 +67,8 @@ export default function AdminUsers() {
         listAdminInvitations({ status: invStatus, search: invQuery, page: invPage, pageSize: PAGE_SIZE }),
       ]);
       setPendingReviews(summary.pendingReviews || 0);
-      setInvitations(res.invitations);
-      setInvTotal(res.total);
+      setInvitations(res.invitations || []);
+      setInvTotal(res.total || 0);
     } catch (err) {
       setError(err.message || 'Daftar undangan gagal dimuat.');
     } finally {
@@ -79,10 +77,9 @@ export default function AdminUsers() {
   }, [invStatus, invQuery, invPage]);
 
   useEffect(() => {
-    if (!isAdmin) return;
     if (tab === 'users') loadUsers();
     else loadInvitations();
-  }, [isAdmin, tab, loadUsers, loadInvitations]);
+  }, [tab, loadUsers, loadInvitations]);
 
   const handleRoleToggle = async (user) => {
     const nextRole = user.role === 'admin' ? 'user' : 'admin';
@@ -131,102 +128,103 @@ export default function AdminUsers() {
     }
   };
 
-  if (!isAdmin) return <AdminAccessDenied />;
-
   const activeTotal = tab === 'users' ? userTotal : invTotal;
   const activePage = tab === 'users' ? userPage : invPage;
   const pageCount = Math.max(1, Math.ceil(activeTotal / PAGE_SIZE));
 
   return (
-    <Layout>
-      <section className="container admin-dashboard">
-        <AdminNav pendingReviews={pendingReviews} />
+    <AdminShell
+      pendingReviews={pendingReviews}
+      onRefresh={tab === 'users' ? loadUsers : loadInvitations}
+      refreshing={loading}
+    >
+      <div className="adm-greeting">
+        <div>
+          <h1>Pengguna &amp; Undangan Pelanggan</h1>
+          <p>Kelola akun terdaftar, upgrade/aktivasi paket manual, terbitkan tautan reset darurat, dan pantau undangan.</p>
+        </div>
+        <div className="adm-seg-switch">
+          <button
+            type="button"
+            className={tab === 'users' ? 'is-active' : ''}
+            onClick={() => setTab('users')}
+          >
+            Pengguna ({userTotal})
+          </button>
+          <button
+            type="button"
+            className={tab === 'invitations' ? 'is-active' : ''}
+            onClick={() => setTab('invitations')}
+          >
+            Undangan ({invTotal})
+          </button>
+        </div>
+      </div>
 
-        <header className="admin-dashboard__header">
+      {error && <div className="adm-alert adm-alert--error" role="alert">{error}</div>}
+      {notice && <div className="adm-alert adm-alert--ok" role="status">{notice}</div>}
+
+      {generatedReset && (
+        <div className="adm-card adm-reset-box" role="status">
           <div>
-            <div className="eyebrow">AREA ADMIN · PENGGUNA &amp; KONTEN</div>
-            <h1 className="display">Pengguna &amp; undangan.</h1>
-            <p>Kelola akun terdaftar, aktivasi/upgrade paket, tautan reset sandi darurat, dan pantau undangan.</p>
+            <strong>Tautan reset kata sandi untuk {generatedReset.email} (berlaku 30 menit, sekali pakai):</strong>
+            <code>{generatedReset.resetUrl}</code>
           </div>
-          <div className="admin-dashboard__actions">
+          <div className="adm-row-actions">
             <button
               type="button"
-              className={`btn${tab === 'users' ? ' btn--primary' : ''}`}
-              onClick={() => setTab('users')}
+              className="adm-btn-dark"
+              onClick={() => navigator.clipboard?.writeText(generatedReset.resetUrl)}
             >
-              Pengguna ({userTotal})
+              Salin Tautan Reset
             </button>
-            <button
-              type="button"
-              className={`btn${tab === 'invitations' ? ' btn--primary' : ''}`}
-              onClick={() => setTab('invitations')}
-            >
-              Undangan ({invTotal})
+            <button type="button" className="adm-btn-ghost" onClick={() => setGeneratedReset(null)}>
+              Tutup
             </button>
           </div>
-        </header>
+        </div>
+      )}
 
-        {error && <p className="error-text" role="alert">{error}</p>}
-        {notice && <p className="admin-payments__notice" role="status">{notice}</p>}
-
-        {generatedReset && (
-          <div className="editor-published-box" style={{ marginBottom: 18 }} role="status">
-            <div>
-              <strong>Tautan reset kata sandi untuk {generatedReset.email} (berlaku 30 menit, sekali pakai):</strong>
-              <code>{generatedReset.resetUrl}</code>
-            </div>
-            <div className="editor-published-box__actions">
-              <button
-                type="button"
-                className="btn btn--primary btn--sm"
-                onClick={() => navigator.clipboard?.writeText(generatedReset.resetUrl)}
-              >
-                Salin tautan reset
-              </button>
-              <button type="button" className="btn btn--sm" onClick={() => setGeneratedReset(null)}>
-                Tutup
-              </button>
-            </div>
-          </div>
-        )}
-
+      <section className="adm-card">
         {tab === 'users' ? (
-          <section className="admin-dashboard__orders">
-            <form
-              className="admin-orders__filters"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setUserPage(1);
-                setUserQuery(userQueryInput.trim());
-              }}
-            >
-              <label className="field">
-                Cari pengguna
+          <>
+            <div className="adm-table-header">
+              <div>
+                <h3>Akun Pengguna</h3>
+                <p>Kelola paket aktif dan hak akses akun</p>
+              </div>
+              <form
+                className="adm-table-controls"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setUserPage(1);
+                  setUserQuery(userQueryInput.trim());
+                }}
+              >
                 <input
-                  className="input"
+                  className="adm-search-input"
                   type="search"
-                  placeholder="Nama atau email pengguna"
+                  placeholder="Cari nama atau email…"
                   value={userQueryInput}
                   onChange={(e) => setUserQueryInput(e.target.value)}
                 />
-              </label>
-              <div />
-              <button className="btn btn--primary" type="submit">Cari</button>
-            </form>
+                <button className="adm-btn-dark" type="submit">Cari</button>
+              </form>
+            </div>
 
-            {loading && <p className="admin-dashboard__empty" role="status">Memuat pengguna…</p>}
-            {!loading && users.length === 0 && <p className="admin-dashboard__empty">Pengguna tidak ditemukan.</p>}
+            {loading && <p className="adm-empty-inline" role="status">Memuat pengguna…</p>}
+            {!loading && users.length === 0 && <p className="adm-empty-inline">Pengguna tidak ditemukan.</p>}
             {!loading && users.length > 0 && (
-              <div className="admin-dashboard__table-wrap">
-                <table className="admin-dashboard__table">
+              <div className="adm-table-wrap">
+                <table className="adm-table">
                   <thead>
                     <tr>
                       <th>Pengguna</th>
                       <th>Role</th>
-                      <th>Paket aktif</th>
+                      <th>Paket Aktif</th>
                       <th>Pesanan / Undangan</th>
-                      <th>Kelola paket</th>
-                      <th>Aksi akun</th>
+                      <th>Kelola Paket</th>
+                      <th>Aksi Akun</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -240,7 +238,8 @@ export default function AdminUsers() {
                             <small>{user.email}</small>
                           </td>
                           <td>
-                            <span className={`admin-order-status ${user.role === 'admin' ? 'admin-order-status--paid' : ''}`}>
+                            <span className={`adm-status-dot ${user.role === 'admin' ? 'adm-status-dot--paid' : 'adm-status-dot--pending'}`}>
+                              <i />
                               {user.role}
                             </span>
                           </td>
@@ -251,10 +250,10 @@ export default function AdminUsers() {
                           </td>
                           <td>{user.orderCount} pesanan · {user.invitationCount} undangan</td>
                           <td>
-                            <div className="admin-user-actions">
+                            <div className="adm-row-actions">
                               <select
                                 aria-label={`Pilih paket untuk ${user.email}`}
-                                className="input admin-user-select"
+                                className="adm-select-pill"
                                 value={selectedPlan}
                                 onChange={(e) => setPlanDrafts((prev) => ({ ...prev, [user.id]: e.target.value }))}
                               >
@@ -264,7 +263,7 @@ export default function AdminUsers() {
                               </select>
                               <button
                                 type="button"
-                                className="btn btn--sm"
+                                className="adm-btn-xs"
                                 disabled={busyId === user.id}
                                 onClick={() => handleAssignPackage(user)}
                               >
@@ -273,13 +272,12 @@ export default function AdminUsers() {
                             </div>
                           </td>
                           <td>
-                            <div className="admin-user-actions">
+                            <div className="adm-row-actions">
                               <button
                                 type="button"
-                                className="btn btn--sm"
+                                className="adm-btn-xs"
                                 disabled={isSelf || busyId === user.id}
                                 onClick={() => handleRoleToggle(user)}
-                                title={isSelf ? 'Tidak dapat mengubah role akun sendiri' : undefined}
                               >
                                 {isSelf
                                   ? 'Akun Anda'
@@ -289,7 +287,7 @@ export default function AdminUsers() {
                               </button>
                               <button
                                 type="button"
-                                className="btn btn--sm"
+                                className="adm-btn-xs"
                                 disabled={busyId === user.id}
                                 onClick={() => handleGenerateResetLink(user)}
                               >
@@ -304,31 +302,32 @@ export default function AdminUsers() {
                 </table>
               </div>
             )}
-          </section>
+          </>
         ) : (
-          <section className="admin-dashboard__orders">
-            <form
-              className="admin-orders__filters"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setInvPage(1);
-                setInvQuery(invQueryInput.trim());
-              }}
-            >
-              <label className="field">
-                Cari undangan atau pemilik
+          <>
+            <div className="adm-table-header">
+              <div>
+                <h3>Undangan Pelanggan</h3>
+                <p>Pantau tautan undangan draft dan terbit</p>
+              </div>
+              <form
+                className="adm-table-controls"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setInvPage(1);
+                  setInvQuery(invQueryInput.trim());
+                }}
+              >
                 <input
-                  className="input"
+                  className="adm-search-input"
                   type="search"
-                  placeholder="Judul, slug, nama, atau email pemilik"
+                  placeholder="Judul, slug, atau pemilik…"
                   value={invQueryInput}
                   onChange={(e) => setInvQueryInput(e.target.value)}
                 />
-              </label>
-              <label className="field">
-                Status undangan
                 <select
-                  className="input"
+                  className="adm-select-pill"
+                  aria-label="Filter status undangan"
                   value={invStatus}
                   onChange={(e) => {
                     setInvPage(1);
@@ -336,18 +335,18 @@ export default function AdminUsers() {
                   }}
                 >
                   <option value="all">Semua status</option>
-                  <option value="published">Terbit (Published)</option>
+                  <option value="published">Published</option>
                   <option value="draft">Draft</option>
                 </select>
-              </label>
-              <button className="btn btn--primary" type="submit">Cari</button>
-            </form>
+                <button className="adm-btn-dark" type="submit">Cari</button>
+              </form>
+            </div>
 
-            {loading && <p className="admin-dashboard__empty" role="status">Memuat undangan…</p>}
-            {!loading && invitations.length === 0 && <p className="admin-dashboard__empty">Belum ada undangan.</p>}
+            {loading && <p className="adm-empty-inline" role="status">Memuat undangan…</p>}
+            {!loading && invitations.length === 0 && <p className="adm-empty-inline">Belum ada undangan.</p>}
             {!loading && invitations.length > 0 && (
-              <div className="admin-dashboard__table-wrap">
-                <table className="admin-dashboard__table">
+              <div className="adm-table-wrap">
+                <table className="adm-table">
                   <thead>
                     <tr>
                       <th>Undangan</th>
@@ -374,7 +373,8 @@ export default function AdminUsers() {
                           <small>{inv.template?.category || '—'}</small>
                         </td>
                         <td>
-                          <span className={`admin-order-status ${inv.status === 'published' ? 'admin-order-status--paid' : 'admin-order-status--pending'}`}>
+                          <span className={`adm-status-dot ${inv.status === 'published' ? 'adm-status-dot--paid' : 'adm-status-dot--pending'}`}>
+                            <i />
                             {inv.status === 'published' ? 'Published' : 'Draft'}
                           </span>
                         </td>
@@ -388,14 +388,14 @@ export default function AdminUsers() {
                 </table>
               </div>
             )}
-          </section>
+          </>
         )}
 
-        <footer className="admin-orders__pagination">
+        <footer className="adm-pagination">
           <span>Total {activeTotal} data</span>
           <div>
             <button
-              className="btn"
+              className="adm-btn-xs"
               type="button"
               disabled={activePage <= 1 || loading}
               onClick={() => (tab === 'users' ? setUserPage((p) => p - 1) : setInvPage((p) => p - 1))}
@@ -404,7 +404,7 @@ export default function AdminUsers() {
             </button>
             <span>Halaman {activePage} / {pageCount}</span>
             <button
-              className="btn"
+              className="adm-btn-xs"
               type="button"
               disabled={activePage >= pageCount || loading}
               onClick={() => (tab === 'users' ? setUserPage((p) => p + 1) : setInvPage((p) => p + 1))}
@@ -414,6 +414,6 @@ export default function AdminUsers() {
           </div>
         </footer>
       </section>
-    </Layout>
+    </AdminShell>
   );
 }

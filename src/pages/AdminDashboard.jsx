@@ -1,46 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import AdminNav, { AdminAccessDenied, formatWhatsappHref } from '../components/AdminNav';
-import Layout from '../components/Layout';
 import { useAuth } from '../auth';
+import { formatWhatsappHref } from '../components/AdminNav';
+import AdminShell from '../components/AdminShell';
 import { formatPackagePrice, getPackage } from '../data/packages';
-import { approveAdminOrder, getAdminSummary, listAdminOrders } from '../services/api';
-
-const METRICS = [
-  { key: 'totalOrders', label: 'Total pesanan', format: (value) => value },
-  { key: 'pendingReviews', label: 'Perlu verifikasi', format: (value) => value },
-  { key: 'activePackages', label: 'Paket aktif', format: (value) => value },
-  { key: 'users', label: 'Total pengguna', format: (value) => value },
-  { key: 'publishedInvitations', label: 'Undangan terbit', format: (value, summary) => `${value} / ${summary?.totalInvitations ?? 0}` },
-  { key: 'grossRevenue', label: 'Pembayaran disetujui', format: formatPackagePrice },
-  { key: 'refundTotal', label: 'Refund tercatat', format: formatPackagePrice },
-  { key: 'netRevenue', label: 'Penerimaan bersih', format: formatPackagePrice },
-];
+import {
+  approveAdminOrder,
+  getAdminSummary,
+  listAdminAuditLogs,
+  listAdminOrders,
+} from '../services/api';
 
 const STATUS_LABELS = {
-  pending: 'Menunggu bayar',
-  review: 'Perlu verifikasi',
-  underpaid: 'Nominal kurang',
-  overpaid: 'Nominal lebih',
+  pending: 'Menunggu',
+  review: 'Verifikasi',
+  underpaid: 'Kurang',
+  overpaid: 'Lebih',
   paid: 'Disetujui',
   refunded: 'Refund',
   expired: 'Kedaluwarsa',
   rejected: 'Ditolak',
+  cancelled: 'Dibatalkan',
 };
 
 const METHOD_LABELS = {
-  bank_transfer: 'Transfer bank',
+  bank_transfer: 'Transfer Bank',
   qris: 'QRIS',
-  ewallet: 'E-wallet',
+  ewallet: 'E-Wallet',
+};
+
+const AUDIT_LABELS = {
+  ADMIN_LOGIN_SUCCESS: 'Login admin berhasil',
+  ADMIN_LOGIN_FAILED: 'Percobaan login gagal',
+  ADMIN_LOGIN_LOCKED: 'Akun admin terkunci (5x gagal)',
+  ADMIN_LOGIN_DENIED: 'Akses login ditolak',
+  ADMIN_LOGOUT_ALL: 'Semua sesi admin dicabut',
+  ADMIN_2FA_ENABLED: '2FA Authenticator diaktifkan',
+  ADMIN_2FA_DISABLED: '2FA Authenticator dinonaktifkan',
+  ORDER_APPROVED: 'Pembayaran disetujui',
+  ORDER_REJECTED: 'Pembayaran ditolak',
+  ORDER_REFUNDED: 'Refund dicatat',
+  USER_ROLE_UPDATED: 'Role pengguna diubah',
+  USER_PACKAGE_ASSIGNED: 'Paket pengguna diperbarui',
+  ADMIN_RESET_LINK_CREATED: 'Link reset sandi dibuat',
+  PAYMENT_SETTINGS_UPDATED: 'Rekening / QRIS diperbarui',
 };
 
 export default function AdminDashboard() {
-  const { session } = useAuth();
-  const isAdmin = session?.user?.role === 'admin';
+  const { adminSession } = useAuth();
   const [summary, setSummary] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
-  const [reviewQueue, setReviewQueue] = useState([]);
-  const [loading, setLoading] = useState(isAdmin);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -49,20 +62,14 @@ export default function AdminDashboard() {
     setLoading(true);
     setError('');
     try {
-      const [nextSummary, orderResult, queueReview, queueUnderpaid, queueOverpaid] = await Promise.all([
+      const [nextSummary, orderResult, auditResult] = await Promise.all([
         getAdminSummary(),
-        listAdminOrders({ status: 'all', page: 1, pageSize: 8 }),
-        listAdminOrders({ status: 'review', page: 1, pageSize: 10 }),
-        listAdminOrders({ status: 'underpaid', page: 1, pageSize: 5 }),
-        listAdminOrders({ status: 'overpaid', page: 1, pageSize: 5 }),
+        listAdminOrders({ status: 'all', page: 1, pageSize: 12 }),
+        listAdminAuditLogs({ page: 1, pageSize: 6 }),
       ]);
       setSummary(nextSummary);
-      setRecentOrders(orderResult.orders);
-      setReviewQueue([
-        ...queueReview.orders,
-        ...queueUnderpaid.orders,
-        ...queueOverpaid.orders,
-      ]);
+      setRecentOrders(orderResult.orders || []);
+      setAuditLogs(auditResult.logs || []);
     } catch (loadError) {
       setError(loadError.message || 'Dashboard admin gagal dimuat.');
     } finally {
@@ -71,8 +78,8 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (isAdmin) loadDashboard();
-  }, [isAdmin, loadDashboard]);
+    loadDashboard();
+  }, [loadDashboard]);
 
   const handleQuickApprove = async (orderId) => {
     setBusyId(orderId);
@@ -80,7 +87,7 @@ export default function AdminDashboard() {
     setNotice('');
     try {
       await approveAdminOrder(orderId);
-      setNotice(`Pesanan ${orderId} disetujui dan paket pelanggan sudah diaktifkan.`);
+      setNotice(`Pesanan ${orderId} disetujui dan paket pelanggan aktif.`);
       await loadDashboard();
     } catch (actionError) {
       setError(actionError.message || 'Pesanan gagal disetujui.');
@@ -89,219 +96,355 @@ export default function AdminDashboard() {
     }
   };
 
-  if (!isAdmin) return <AdminAccessDenied />;
+  const adminName = adminSession?.user?.name || adminSession?.user?.email?.split('@')[0] || 'Pemilik';
+  const activeMethods = new Set(summary?.activePaymentMethods || []);
+
+  const visibleOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return recentOrders.filter((order) => {
+      if (statusFilter !== 'all' && order.status !== statusFilter) return false;
+      if (!q) return true;
+      return [order.id, order.user?.name, order.user?.email, order.contactPhone, order.transferSenderName]
+        .some((val) => String(val || '').toLowerCase().includes(q));
+    });
+  }, [recentOrders, searchQuery, statusFilter]);
+
+  const series = summary?.monthlySeries || [];
+  const maxMonthTotal = Math.max(
+    1,
+    ...series.map((item) => (item.paidRevenue || 0) + (item.pendingAmount || 0)),
+  );
+
+  const totalOrders = summary?.totalOrders || 0;
+  const paidCount = summary?.paidOrders || 0;
+  const completionPct = totalOrders > 0 ? Math.round((paidCount / totalOrders) * 100) : 0;
 
   return (
-    <Layout>
-      <section className="container admin-dashboard">
-        <AdminNav pendingReviews={summary?.pendingReviews || 0} />
-
-        <header className="admin-dashboard__header">
-          <div>
-            <div className="eyebrow">RUANG PEMILIK PRIDE · PRODUCTION</div>
-            <h1 className="display">Ringkasan bisnis.</h1>
-            <p>Pantau pendapatan, antrian verifikasi transfer & QRIS, pengguna, dan undangan terbit.</p>
-          </div>
-          <div className="admin-dashboard__actions">
-            <button type="button" className="btn" onClick={loadDashboard} disabled={loading}>
-              Muat ulang
-            </button>
-            <Link className="btn btn--primary" to="/admin/payments">
-              Kelola pembayaran <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </header>
-
-        {!loading && summary && !summary.paymentConfigured && (
-          <div className="admin-alert-banner" role="alert">
-            <div>
-              <strong>Metode pembayaran belum aktif!</strong>
-              <p>Atur nomor rekening bank atau QRIS Anda terlebih dahulu agar pelanggan dapat melakukan checkout.</p>
-            </div>
-            <Link className="btn btn--primary btn--sm" to="/admin/settings">
-              Atur Rekening &amp; QRIS
-            </Link>
-          </div>
+    <AdminShell
+      pendingReviews={summary?.pendingReviews || 0}
+      onRefresh={loadDashboard}
+      refreshing={loading}
+    >
+      <div className="adm-greeting">
+        <div>
+          <h1>Selamat datang, {adminName}</h1>
+          <p>Pantau penerimaan, verifikasi transfer &amp; QRIS, dan keamanan ruang pemilik Pride.</p>
+        </div>
+        {!adminSession?.user?.totpEnabled && (
+          <Link to="/admin/settings#keamanan-2fa" className="adm-security-pill">
+            <span>🛡</span>
+            <span>Aktifkan 2FA Authenticator</span>
+          </Link>
         )}
+      </div>
 
-        {error && <p className="error-text" role="alert">{error}</p>}
-        {notice && <p className="admin-payments__notice" role="status">{notice}</p>}
+      {!loading && summary && !summary.paymentConfigured && (
+        <div className="adm-banner-warn" role="alert">
+          <div>
+            <strong>Rekening Bank &amp; QRIS belum aktif</strong>
+            <p>Atur metode pembayaran milik Anda terlebih dahulu agar pelanggan bisa checkout.</p>
+          </div>
+          <Link to="/admin/settings" className="adm-btn-dark">
+            Atur Rekening &amp; QRIS
+          </Link>
+        </div>
+      )}
 
-        <section className="admin-dashboard__metrics" aria-label="Metrik bisnis Pride">
-          {METRICS.map((metric) => {
-            const value = summary?.[metric.key];
-            return (
-              <article className="admin-dashboard__metric" key={metric.key}>
-                <span>{metric.label}</span>
-                <strong>
-                  {loading || value === undefined ? '—' : metric.format(value, summary)}
-                </strong>
-              </article>
-            );
-          })}
-        </section>
+      {error && <div className="adm-alert adm-alert--error" role="alert">{error}</div>}
+      {notice && <div className="adm-alert adm-alert--ok" role="status">{notice}</div>}
 
-        <div className="admin-split-grid">
-          <section className="admin-dashboard__orders">
-            <header className="admin-dashboard__orders-header">
-              <div>
-                <div className="eyebrow">ANTREAN VERIFIKASI</div>
-                <h2 className="display">Perlu tindakan ({reviewQueue.length})</h2>
-              </div>
-              <Link className="text-link" to="/admin/payments">
-                Buka semua <span aria-hidden="true">→</span>
-              </Link>
-            </header>
+      {/* Row 1: Finexy-inspired 3-column bento */}
+      <section className="adm-bento-top">
+        {/* Hero Balance & Payment Channels Card */}
+        <article className="adm-card adm-balance-card">
+          <div className="adm-card-head">
+            <span>Penerimaan Bersih</span>
+            <span className="adm-chip-soft">IDR</span>
+          </div>
+          <div className="adm-balance-value">
+            {loading || summary?.netRevenue === undefined ? '—' : formatPackagePrice(summary.netRevenue)}
+          </div>
+          <div className="adm-balance-sub">
+            <span className="adm-badge-up">{summary?.publishedInvitations ?? 0} undangan terbit</span>
+            <span>dari {summary?.totalInvitations ?? 0} undangan</span>
+          </div>
 
-            {loading && <p className="admin-dashboard__empty" role="status">Memuat antrean…</p>}
-            {!loading && reviewQueue.length === 0 && (
-              <p className="admin-dashboard__empty">Tidak ada pembayaran yang menunggu verifikasi.</p>
-            )}
-            {!loading && reviewQueue.length > 0 && (
-              <div className="admin-queue-list">
-                {reviewQueue.map((order) => {
-                  const waHref = formatWhatsappHref(order.contactPhone);
-                  return (
-                    <article className="admin-queue-item" key={order.id}>
-                      <div className="admin-queue-item__info">
-                        <div className="admin-queue-item__top">
-                          <span className={`admin-order-status admin-order-status--${order.status}`}>
-                            {STATUS_LABELS[order.status] || order.status}
-                          </span>
-                          <strong>{formatPackagePrice(order.transferAmount ?? order.amount)}</strong>
-                        </div>
-                        <div className="admin-queue-item__meta">
-                          <strong>{order.user?.name || order.user?.email || 'Pelanggan'}</strong>
-                          <span>
-                            Paket {getPackage(order.plan)?.name || order.plan} · {METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
-                            {order.transferSenderName ? ` · a.n. ${order.transferSenderName}` : ''}
-                            {order.transferReference ? ` · Ref: ${order.transferReference}` : ''}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="admin-queue-item__actions">
-                        {order.status === 'review' && (
-                          <button
-                            type="button"
-                            className="btn btn--primary btn--sm"
-                            disabled={busyId === order.id}
-                            onClick={() => handleQuickApprove(order.id)}
-                          >
-                            {busyId === order.id ? 'Memproses…' : 'Setujui'}
-                          </button>
+          <div className="adm-balance-actions">
+            <Link to="/admin/payments" className="adm-btn-dark">
+              ⇄ Verifikasi ({summary?.pendingReviews ?? 0})
+            </Link>
+            <Link to="/admin/settings" className="adm-btn-ghost">
+              ⚙ Rekening &amp; QRIS
+            </Link>
+          </div>
+
+          <div className="adm-mini-section-title">Kanal Pembayaran · {activeMethods.size} aktif</div>
+          <div className="adm-mini-grid">
+            {[
+              { id: 'bank_transfer', label: 'Bank', hint: 'Transfer manual' },
+              { id: 'qris', label: 'QRIS', hint: 'Scan QR statis' },
+              { id: 'ewallet', label: 'E-Wallet', hint: 'Opsional' },
+            ].map((ch) => {
+              const isOn = activeMethods.has(ch.id);
+              return (
+                <Link to="/admin/settings" key={ch.id} className="adm-mini-card">
+                  <strong>{ch.label}</strong>
+                  <small>{ch.hint}</small>
+                  <span className={`adm-status-text ${isOn ? 'is-on' : 'is-off'}`}>
+                    {isOn ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </article>
+
+        {/* 2x2 KPI Cards (Top-left orange gradient highlight like reference) */}
+        <div className="adm-kpi-grid">
+          <article className="adm-card adm-kpi-card adm-kpi-card--coral">
+            <div className="adm-kpi-head">
+              <span>Pembayaran Disetujui</span>
+              <span className="adm-kpi-icon">↗</span>
+            </div>
+            <strong>
+              {loading || summary?.grossRevenue === undefined ? '—' : formatPackagePrice(summary.grossRevenue)}
+            </strong>
+            <small>{summary?.paidOrders ?? 0} pesanan lunas</small>
+          </article>
+
+          <article className="adm-card adm-kpi-card">
+            <div className="adm-kpi-head">
+              <span>Perlu Verifikasi</span>
+              <span className="adm-kpi-icon">⏱</span>
+            </div>
+            <strong>{loading ? '—' : (summary?.pendingReviews ?? 0)}</strong>
+            <small>{summary?.pendingOrders ?? 0} menunggu transfer</small>
+          </article>
+
+          <article className="adm-card adm-kpi-card">
+            <div className="adm-kpi-head">
+              <span>Paket Aktif</span>
+              <span className="adm-kpi-icon">✦</span>
+            </div>
+            <strong>{loading ? '—' : (summary?.activePackages ?? 0)}</strong>
+            <small>{summary?.refundedOrders ?? 0} transaksi refund</small>
+          </article>
+
+          <article className="adm-card adm-kpi-card">
+            <div className="adm-kpi-head">
+              <span>Total Pengguna</span>
+              <span className="adm-kpi-icon">◎</span>
+            </div>
+            <strong>{loading ? '—' : (summary?.users ?? 0)}</strong>
+            <small>{summary?.totalOrders ?? 0} total pesanan</small>
+          </article>
+        </div>
+
+        {/* Stacked Bar Chart Card */}
+        <article className="adm-card adm-chart-card">
+          <div className="adm-card-head">
+            <div>
+              <h3>Tren Pendapatan</h3>
+              <p>Ringkasan 6 bulan terakhir (Lunas vs Antrean)</p>
+            </div>
+            <div className="adm-chart-legend">
+              <span><i className="is-dark" /> Lunas</span>
+              <span><i className="is-coral" /> Antrean</span>
+            </div>
+          </div>
+
+          <div className="adm-bars">
+            {series.length > 0 ? (
+              series.map((item) => {
+                const paidPct = Math.round(((item.paidRevenue || 0) / maxMonthTotal) * 100);
+                const pendingPct = Math.round(((item.pendingAmount || 0) / maxMonthTotal) * 100);
+                return (
+                  <div className="adm-bar-col" key={item.key} title={`${item.label}: Lunas ${formatPackagePrice(item.paidRevenue)} | Antrean ${formatPackagePrice(item.pendingAmount)}`}>
+                    <div className="adm-bar-track">
+                      <div className="adm-bar-stack">
+                        {pendingPct > 0 && (
+                          <div className="adm-bar-seg adm-bar-seg--coral" style={{ height: `${Math.max(8, pendingPct)}%` }} />
                         )}
-                        {waHref && (
-                          <a className="btn btn--sm" href={waHref} target="_blank" rel="noreferrer">
-                            WA
-                          </a>
+                        {paidPct > 0 && (
+                          <div className="adm-bar-seg adm-bar-seg--dark" style={{ height: `${Math.max(8, paidPct)}%` }} />
                         )}
-                        <Link className="text-link" to="/admin/payments">
-                          Detail
-                        </Link>
+                        {paidPct === 0 && pendingPct === 0 && (
+                          <div className="adm-bar-seg adm-bar-seg--empty" style={{ height: '6%' }} />
+                        )}
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
+                    </div>
+                    <span>{item.label}</span>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="adm-empty-inline">Belum ada data transaksi 6 bulan terakhir.</p>
             )}
-          </section>
+          </div>
+        </article>
+      </section>
 
-          <section className="admin-dashboard__orders">
-            <header className="admin-dashboard__orders-header">
+      {/* Row 2: Bottom Asymmetric Bento */}
+      <section className="adm-bento-bottom">
+        <div className="adm-bottom-left">
+          <article className="adm-card">
+            <div className="adm-card-head">
               <div>
-                <div className="eyebrow">PERFORMA PAKET</div>
-                <h2 className="display">Penjualan &amp; status</h2>
+                <h3>Rasio Konversi Pembayaran</h3>
+                <p>Persentase pesanan yang sudah lunas dan aktif</p>
               </div>
-              <Link className="text-link" to="/admin/settings">
-                Pengaturan bayar →
-              </Link>
-            </header>
+              <strong>{completionPct}%</strong>
+            </div>
+            <div className="adm-progress-track">
+              <div className="adm-progress-fill" style={{ width: `${completionPct}%` }} />
+            </div>
+            <div className="adm-progress-meta">
+              <span>{paidCount} pesanan lunas</span>
+              <span>dari {totalOrders} total pesanan</span>
+            </div>
 
-            <div className="admin-breakdown-list">
+            <div className="adm-package-list">
               {(summary?.planBreakdown || []).length > 0 ? (
                 summary.planBreakdown.map((item) => (
-                  <div className="admin-breakdown-row" key={item.plan}>
-                    <div>
-                      <strong>Paket {getPackage(item.plan)?.name || item.plan}</strong>
-                      <small>{item.count} transaksi lunas</small>
-                    </div>
+                  <div className="adm-package-row" key={item.plan}>
+                    <span>Paket {getPackage(item.plan)?.name || item.plan} ({item.count})</span>
                     <strong>{formatPackagePrice(item.revenue)}</strong>
                   </div>
                 ))
               ) : (
-                <p className="admin-dashboard__empty">Belum ada transaksi lunas.</p>
+                <p className="adm-empty-inline">Belum ada paket terbayar.</p>
               )}
             </div>
+          </article>
 
-            <div className="admin-method-pills">
-              <span>Metode aktif saat ini:</span>
-              {summary?.activePaymentMethods?.length ? (
-                summary.activePaymentMethods.map((m) => (
-                  <span className="admin-order-status admin-order-status--paid" key={m}>
-                    {METHOD_LABELS[m] || m}
-                  </span>
-                ))
-              ) : (
-                <span className="admin-order-status admin-order-status--rejected">Belum ada metode aktif</span>
-              )}
+          <article className="adm-card">
+            <div className="adm-card-head">
+              <div>
+                <h3>Audit Keamanan Admin</h3>
+                <p>Jejak akses &amp; perubahan sensitif terbaru</p>
+              </div>
+              <Link to="/admin/settings#keamanan-2fa" className="adm-text-link">Keamanan →</Link>
             </div>
-          </section>
+            {auditLogs.length > 0 ? (
+              <ul className="adm-audit-list">
+                {auditLogs.map((log) => (
+                  <li key={log.id}>
+                    <div>
+                      <strong>{AUDIT_LABELS[log.action] || log.action}</strong>
+                      <small>{log.detail || log.admin?.email || 'Sistem'}</small>
+                    </div>
+                    <span>{new Date(log.createdAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="adm-empty-inline">Belum ada catatan aktivitas keamanan.</p>
+            )}
+          </article>
         </div>
 
-        <section className="admin-dashboard__orders" style={{ marginTop: 22 }}>
-          <header className="admin-dashboard__orders-header">
+        {/* Recent Activities Table */}
+        <article className="adm-card adm-table-card">
+          <div className="adm-table-header">
             <div>
-              <div className="eyebrow">AKTIVITAS TERBARU</div>
-              <h2 className="display">Pesanan terbaru</h2>
+              <h3>Aktivitas Pesanan Terbaru</h3>
+              <p>Klik Setujui untuk verifikasi instan nominal tepat</p>
             </div>
-            <Link className="text-link" to="/admin/payments">
-              Lihat semua pesanan <span aria-hidden="true">→</span>
-            </Link>
-          </header>
+            <div className="adm-table-controls">
+              <input
+                type="search"
+                className="adm-search-input"
+                placeholder="Cari nama, email, atau ID…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <select
+                className="adm-select-pill"
+                aria-label="Filter status pesanan"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="all">Semua status</option>
+                <option value="review">Perlu verifikasi</option>
+                <option value="pending">Menunggu bayar</option>
+                <option value="paid">Disetujui</option>
+                <option value="underpaid">Nominal kurang</option>
+                <option value="overpaid">Nominal lebih</option>
+              </select>
+            </div>
+          </div>
 
-          {loading && <p className="admin-dashboard__empty" role="status">Memuat aktivitas…</p>}
-          {!loading && recentOrders.length === 0 && (
-            <p className="admin-dashboard__empty">Belum ada pesanan.</p>
-          )}
-          {!loading && recentOrders.length > 0 && (
-            <div className="admin-dashboard__table-wrap">
-              <table className="admin-dashboard__table">
+          {loading ? (
+            <p className="adm-empty-inline" role="status">Memuat pesanan…</p>
+          ) : visibleOrders.length === 0 ? (
+            <p className="adm-empty-inline">Tidak ada pesanan yang cocok.</p>
+          ) : (
+            <div className="adm-table-wrap">
+              <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Pesanan</th>
+                    <th>ID Pesanan</th>
                     <th>Pelanggan</th>
-                    <th>Metode</th>
-                    <th>Paket</th>
-                    <th>Total</th>
+                    <th>Paket &amp; Metode</th>
+                    <th>Nominal</th>
                     <th>Status</th>
-                    <th>Dibuat</th>
+                    <th>Tanggal</th>
+                    <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {recentOrders.map((order) => (
-                    <tr key={order.id}>
-                      <td><span className="admin-dashboard__order-id">{order.id}</span></td>
-                      <td>
-                        <strong>{order.user?.name || '—'}</strong>
-                        <small>{order.user?.email || '—'}</small>
-                      </td>
-                      <td>{METHOD_LABELS[order.paymentMethod] || order.paymentMethod || '—'}</td>
-                      <td>{getPackage(order.plan)?.name || order.plan || '—'}</td>
-                      <td>{formatPackagePrice(order.amount)}</td>
-                      <td>
-                        <span className={`admin-order-status admin-order-status--${order.status}`}>
-                          {STATUS_LABELS[order.status] || order.status}
-                        </span>
-                      </td>
-                      <td>{new Date(order.createdAt).toLocaleDateString('id-ID')}</td>
-                    </tr>
-                  ))}
+                  {visibleOrders.map((order) => {
+                    const waHref = formatWhatsappHref(order.contactPhone);
+                    return (
+                      <tr key={order.id}>
+                        <td><span className="adm-mono-id">{order.id}</span></td>
+                        <td>
+                          <strong>{order.user?.name || 'Pelanggan'}</strong>
+                          <small>{order.user?.email || '—'}</small>
+                        </td>
+                        <td>
+                          <strong>{getPackage(order.plan)?.name || order.plan}</strong>
+                          <small>{METHOD_LABELS[order.paymentMethod] || order.paymentMethod || '—'}</small>
+                        </td>
+                        <td><strong>{formatPackagePrice(order.amount)}</strong></td>
+                        <td>
+                          <span className={`adm-status-dot adm-status-dot--${order.status}`}>
+                            <i />
+                            {STATUS_LABELS[order.status] || order.status}
+                          </span>
+                        </td>
+                        <td>{new Date(order.createdAt).toLocaleDateString('id-ID')}</td>
+                        <td>
+                          <div className="adm-row-actions">
+                            {order.status === 'review' && (
+                              <button
+                                type="button"
+                                className="adm-btn-coral-xs"
+                                disabled={busyId === order.id}
+                                onClick={() => handleQuickApprove(order.id)}
+                              >
+                                {busyId === order.id ? '…' : 'Setujui'}
+                              </button>
+                            )}
+                            {waHref && (
+                              <a className="adm-btn-xs" href={waHref} target="_blank" rel="noreferrer">
+                                WA
+                              </a>
+                            )}
+                            <Link className="adm-btn-xs" to="/admin/payments">
+                              Detail
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-        </section>
+        </article>
       </section>
-    </Layout>
+    </AdminShell>
   );
 }

@@ -1,8 +1,16 @@
-import { createContext, useContext, useMemo, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { setToken } from './services/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import {
+  adminLogout,
+  getAdminSession,
+  getAdminToken,
+  setAdminToken,
+  setToken,
+} from './services/api';
 
 const KEY = 'pride_session';
+const ADMIN_SESSION_KEY = 'pride_admin_session';
+const ADMIN_IDLE_MS = 30 * 60 * 1000;
 const AuthContext = createContext(null);
 
 function readSession() {
@@ -23,8 +31,56 @@ function writeSession(session) {
   }
 }
 
+function readAdminSession() {
+  try {
+    if (!getAdminToken()) return null;
+    const raw = window.sessionStorage.getItem(ADMIN_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAdminSession(adminSession) {
+  try {
+    if (adminSession) window.sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(adminSession));
+    else window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch {
+    // Abaikan jika sessionStorage diblokir
+  }
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(readSession);
+  const [adminSession, setAdminSession] = useState(readAdminSession);
+
+  const signInAdmin = useCallback((next) => {
+    if (next?.token) setAdminToken(next.token);
+    writeAdminSession(next);
+    setAdminSession(next);
+  }, []);
+
+  const signOutAdmin = useCallback(async ({ revokeServer = true } = {}) => {
+    if (revokeServer && getAdminToken()) {
+      try {
+        await adminLogout();
+      } catch {
+        // Tetap bersihkan sesi lokal walau server gagal dijangkau
+      }
+    }
+    setAdminToken(null);
+    writeAdminSession(null);
+    setAdminSession(null);
+  }, []);
+
+  const updateAdminUser = useCallback((patch) => {
+    setAdminSession((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, user: { ...prev.user, ...patch } };
+      writeAdminSession(next);
+      return next;
+    });
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -39,8 +95,12 @@ export function AuthProvider({ children }) {
         writeSession(null);
         setSession(null);
       },
+      adminSession,
+      signInAdmin,
+      signOutAdmin,
+      updateAdminUser,
     }),
-    [session],
+    [session, adminSession, signInAdmin, signOutAdmin, updateAdminUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -55,5 +115,77 @@ export function RequireAuth({ children }) {
     const from = `${location.pathname}${location.search}`;
     return <Navigate to="/masuk" replace state={{ from }} />;
   }
+  return children;
+}
+
+export function RequireAdmin({ children }) {
+  const { adminSession, signOutAdmin, updateAdminUser } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [verified, setVerified] = useState(false);
+
+  const hasToken = Boolean(getAdminToken()) && adminSession?.user?.role === 'admin';
+
+  useEffect(() => {
+    if (!hasToken) {
+      setVerified(false);
+      return undefined;
+    }
+
+    let active = true;
+    getAdminSession()
+      .then((user) => {
+        if (!active) return;
+        updateAdminUser(user);
+        setVerified(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        signOutAdmin({ revokeServer: false });
+        setVerified(false);
+        navigate('/admin/login', {
+          replace: true,
+          state: { from: `${location.pathname}${location.search}` },
+        });
+      });
+
+    return () => { active = false; };
+  }, [hasToken, location.pathname, location.search, navigate, signOutAdmin, updateAdminUser]);
+
+  // Auto-logout saat admin tidak aktif selama 30 menit
+  useEffect(() => {
+    if (!verified) return undefined;
+    let timerId;
+    const resetTimer = () => {
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        signOutAdmin({ revokeServer: true });
+        navigate('/admin/login?expired=1', { replace: true });
+      }, ADMIN_IDLE_MS);
+    };
+
+    const events = ['mousemove', 'keydown', 'click', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      window.clearTimeout(timerId);
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer));
+    };
+  }, [verified, navigate, signOutAdmin]);
+
+  if (!hasToken) {
+    const from = `${location.pathname}${location.search}`;
+    return <Navigate to="/admin/login" replace state={{ from }} />;
+  }
+
+  if (!verified) {
+    return (
+      <div className="adm-loading-screen" role="status">
+        <div className="adm-loading-card">Memverifikasi sesi keamanan admin…</div>
+      </div>
+    );
+  }
+
   return children;
 }

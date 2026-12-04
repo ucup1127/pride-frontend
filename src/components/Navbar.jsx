@@ -7,7 +7,7 @@ const LINKS=[{label:'Home',to:'/'},{label:'Acara',to:'/acara'},{label:'Fitur',to
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const { session } = useAuth();
+  const { session, adminSession } = useAuth();
   return (
     <header className="navbar">
       <div className="container navbar__inner">
@@ -33,7 +33,7 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
-          {session?.user?.role === 'admin' && (
+          {adminSession?.user?.role === 'admin' && (
             <>
               <Link to="/admin" onClick={() => setOpen(false)}>Dashboard pemilik</Link>
               <Link to="/admin/payments" onClick={() => setOpen(false)}>Verifikasi pembayaran</Link>
