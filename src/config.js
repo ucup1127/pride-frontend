@@ -2,11 +2,11 @@
 export const INSTAGRAM_USERNAME = 'bypride.studio';
 export const instagramChatLink = 'https://ig.me/m/bypride.studio';
 
-// Kontak & sosial media
+// Kontak & sosial media (kosongkan WhatsApp jika belum dikonfigurasi)
 export const CONTACT = {
   instagram: '@bypride.studio',
   tiktok: '@bypride.studio',
-  whatsapp: '6281234567890',
+  whatsapp: (import.meta.env.VITE_CONTACT_WHATSAPP || '').replace(/\D/g, ''),
   email: 'hello@bypride.studio',
 };
 

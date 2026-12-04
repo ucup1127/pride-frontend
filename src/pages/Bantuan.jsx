@@ -10,13 +10,15 @@ const CONTACT_OPTIONS = [
     action: 'Buka Instagram',
     icon: 'ig',
   },
-  {
-    title: 'WhatsApp',
-    detail: 'Hubungi tim Pride untuk bantuan langsung.',
-    href: `https://wa.me/${CONTACT.whatsapp}`,
-    action: 'Buka WhatsApp',
-    icon: 'wa',
-  },
+  ...(CONTACT.whatsapp
+    ? [{
+        title: 'WhatsApp',
+        detail: 'Hubungi tim Pride untuk bantuan langsung.',
+        href: `https://wa.me/${CONTACT.whatsapp}`,
+        action: 'Buka WhatsApp',
+        icon: 'wa',
+      }]
+    : []),
   {
     title: 'Email',
     detail: CONTACT.email,
@@ -34,8 +36,9 @@ export default function Bantuan() {
           <div className="eyebrow">PUSAT BANTUAN</div>
           <h1 className="display">Kami siap bantu.</h1>
           <p>
-            Ada kendala masuk, pertanyaan tentang paket, atau butuh bantuan mengatur undangan?
-            Pilih cara menghubungi tim Pride yang paling nyaman.
+            Ada kendala pesanan, pertanyaan tentang paket, atau butuh bantuan mengatur undangan?
+            Pilih cara menghubungi tim Pride yang paling nyaman. Untuk lupa kata sandi, gunakan{' '}
+            <Link to="/lupa-sandi" className="text-link">halaman reset kata sandi</Link>.
           </p>
         </header>
 

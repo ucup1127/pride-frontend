@@ -221,6 +221,35 @@ const mock = {
   async updateAdminPaymentSettings() {
     throw new Error('Panel admin memerlukan backend aktif.');
   },
+  async forgotPassword() {
+    return { requested: true };
+  },
+  async resetPassword() {
+    throw new Error('Reset kata sandi memerlukan backend aktif.');
+  },
+  async publishUndangan(id) {
+    const invitations = getDemoUndangan().map((item) =>
+      item.id === id ? { ...item, status: 'published', isPublic: true } : item,
+    );
+    localStorage.setItem(DEMO_UNDANGAN_KEY, JSON.stringify(invitations));
+    return invitations.find((item) => item.id === id);
+  },
+  async getPublicUndangan() {
+    return null;
+  },
+  async getGuestBySlug() {
+    return null;
+  },
+  async submitGuestRsvpBySlug(data) {
+    return { id: `guest-rsvp-${Date.now()}`, ...data };
+  },
+  async cancelManualOrder(id) {
+    const orders = getDemoOrders().map((item) =>
+      item.id === id ? { ...item, status: 'cancelled' } : item,
+    );
+    localStorage.setItem(DEMO_ORDERS_KEY, JSON.stringify(orders));
+    return orders.find((item) => item.id === id);
+  },
 };
 
 // ============ REAL ============
@@ -229,6 +258,10 @@ const real = {
   login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
   googleLogin: (credential) =>
     request('/auth/google', { method: 'POST', body: { credential } }),
+  forgotPassword: (email) =>
+    request('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (data) =>
+    request('/auth/reset-password', { method: 'POST', body: data }),
   sendOtp: (phone) => request('/auth/otp/send', { method: 'POST', body: { phone } }),
   verifyOtp: (phone, code, meta = {}) =>
     request('/auth/otp/verify', { method: 'POST', body: { phone, code, ...meta } }),
@@ -245,14 +278,20 @@ const real = {
   detailTemplate: (id) => request(`/templates/${id}`),
 
   listUndangan: () => request('/undangan', { auth: true }),
+  getUndangan: (id) => request(`/undangan/${encodeURIComponent(id)}`, { auth: true }),
+  getPublicUndangan: (slug) => request(`/undangan/public/${encodeURIComponent(slug)}`),
   createUndangan: (data) => request('/undangan', { method: 'POST', body: data, auth: true }),
   updateUndangan: (id, data) =>
     request(`/undangan/${id}`, { method: 'PUT', body: data, auth: true }),
+  publishUndangan: (id) =>
+    request(`/undangan/${encodeURIComponent(id)}/publish`, { method: 'POST', auth: true }),
   deleteUndangan: (id) => request(`/undangan/${id}`, { method: 'DELETE', auth: true }),
 
   // Guests / tamu
   listGuests: (undanganId) =>
     request(`/guests?undanganId=${encodeURIComponent(undanganId)}`, { auth: true }),
+  getGuestBySlug: (slug) => request(`/guests/by-slug/${encodeURIComponent(slug)}`),
+  submitGuestRsvpBySlug: (data) => request('/guests/rsvp', { method: 'POST', body: data }),
   addGuest: (data) => request('/guests', { method: 'POST', body: data, auth: true }),
   bulkAddGuests: (undanganId, guests) =>
     request('/guests/bulk', { method: 'POST', body: { undanganId, guests }, auth: true }),
@@ -260,13 +299,17 @@ const real = {
     request(`/guests/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
 
   // Wishes / ucapan (RSVP)
-  listWishes: (undanganId) =>
-    request(undanganId ? `/wishes/${encodeURIComponent(undanganId)}` : '/wishes'),
+  listWishes: (undanganId) => {
+    if (!undanganId) return Promise.resolve([]);
+    return request(`/wishes/${encodeURIComponent(undanganId)}`);
+  },
   submitRsvp: (data) => request('/rsvp', { method: 'POST', body: data }),
   getPaymentOptions: () => request('/manual-payment/options'),
   createManualOrder: (data) =>
     request('/manual-payment/orders', { method: 'POST', body: data, auth: true }),
   getManualOrder: (id) => request(`/manual-payment/orders/${encodeURIComponent(id)}`, { auth: true }),
+  cancelManualOrder: (id) =>
+    request(`/manual-payment/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', auth: true }),
   submitManualTransfer: (id, data) =>
     request(`/manual-payment/orders/${encodeURIComponent(id)}/transfer`, {
       method: 'POST',
@@ -315,16 +358,23 @@ const impl = DEMO_MODE ? mock : real;
 export const login = impl.login;
 export const register = impl.register;
 export const googleLogin = impl.googleLogin;
+export const forgotPassword = impl.forgotPassword;
+export const resetPassword = impl.resetPassword;
 export const sendOtp = impl.sendOtp;
 export const verifyOtp = impl.verifyOtp;
 export const me = impl.me;
 export const listTemplates = impl.listTemplates;
 export const detailTemplate = impl.detailTemplate;
 export const listUndangan = impl.listUndangan;
+export const getUndangan = impl.getUndangan;
+export const getPublicUndangan = impl.getPublicUndangan;
 export const createUndangan = impl.createUndangan;
 export const updateUndangan = impl.updateUndangan;
+export const publishUndangan = impl.publishUndangan;
 export const deleteUndangan = impl.deleteUndangan;
 export const listGuests = impl.listGuests;
+export const getGuestBySlug = impl.getGuestBySlug;
+export const submitGuestRsvpBySlug = impl.submitGuestRsvpBySlug;
 export const addGuest = impl.addGuest;
 export const bulkAddGuests = impl.bulkAddGuests;
 export const deleteGuest = impl.deleteGuest;
@@ -333,6 +383,7 @@ export const submitRsvp = impl.submitRsvp;
 export const getPaymentOptions = impl.getPaymentOptions;
 export const createManualOrder = impl.createManualOrder;
 export const getManualOrder = impl.getManualOrder;
+export const cancelManualOrder = impl.cancelManualOrder;
 export const submitManualTransfer = impl.submitManualTransfer;
 export const getPackageAccess = impl.getPackageAccess;
 export const listAdminOrders = impl.listAdminOrders;

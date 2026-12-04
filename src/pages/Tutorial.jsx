@@ -31,7 +31,7 @@ export default function Tutorial() {
             <h2 className="display">Butuh bantuan?</h2>
             <p className="hint">Admin kami siap membantu lewat Instagram @bypride.studio.</p>
             <Button href={instagramChatLink} variant="primary" size="sm">
-              Chat admin via WhatsApp
+              Chat admin via Instagram
             </Button>
           </div>
         </aside>
@@ -76,7 +76,7 @@ export default function Tutorial() {
               Pilih template
             </Button>
             <Button to="/masuk" variant="ghost-light" size="lg">
-              Mulai lewat WhatsApp
+              Masuk atau daftar
             </Button>
           </div>
         </div>

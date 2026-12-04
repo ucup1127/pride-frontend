@@ -29,17 +29,17 @@ export const STEPS = [
 ];
 
 export const FAQS = [
-  { q: 'Bagaimana cara memesan?', a: 'Pilih paket, lalu masuk ke akun Pride menggunakan email dan kata sandi. Jika belum memiliki akun, hubungi tim Pride melalui halaman Bantuan.' },
-  { q: 'Apakah undangan bisa diubah setelah dibagikan?', a: 'Bisa. Perubahan data langsung tampil di tautan yang sama.' },
+  { q: 'Bagaimana cara memesan?', a: 'Pilih paket, masuk atau buat akun Pride melalui halaman Masuk, lalu selesaikan pembayaran melalui Transfer Bank atau QRIS.' },
+  { q: 'Apakah undangan bisa diubah setelah dibagikan?', a: 'Bisa. Perubahan data di editor langsung tampil di tautan undangan yang sama.' },
   { q: 'Berapa lama undangan aktif?', a: 'Sesuai paket yang dipilih. Detail durasi ada di tabel paket.' },
   { q: 'Apakah tamu perlu memasang aplikasi?', a: 'Tidak. Undangan dibuka lewat browser di HP atau komputer.' },
-  { q: 'Bagaimana cara memantau kehadiran tamu?', a: 'Semua konfirmasi RSVP muncul di dashboard pelanggan.' },
+  { q: 'Bagaimana cara memantau kehadiran tamu?', a: 'Semua konfirmasi RSVP dan ucapan muncul di dashboard pelanggan.' },
 ];
 
 export const TUTORIAL_STEPS = [
   { no: '1', title: 'Pilih jenis acara', text: 'Buka katalog lalu filter sesuai acara: pernikahan, ulang tahun, wisuda, ujian, bukber, atau ucapan custom.', to: '/katalog', cta: 'Buka katalog' },
   { no: '2', title: 'Lihat pratinjau', text: 'Klik Pratinjau untuk melihat contoh undangan di tampilan HP sebelum memutuskan.', to: '/undangan', cta: 'Lihat contoh undangan' },
-  { no: '3', title: 'Pilih paket dan masuk ke Pride', text: 'Klik Beli, lalu masuk menggunakan email dan kata sandi akun Pride. Jika belum memiliki akun, hubungi tim kami melalui halaman Bantuan.', to: '/masuk', cta: 'Masuk ke Pride' },
+  { no: '3', title: 'Pilih paket dan masuk ke Pride', text: 'Pilih paket, lalu masuk atau buat akun baru langsung dari halaman Masuk menggunakan email dan kata sandi.', to: '/paket', cta: 'Pilih paket' },
   { no: '4', title: 'Isi data acara', text: 'Lengkapi nama, tanggal, lokasi, foto, dan musik. Untuk ucapan custom, tulis judul dan pesanmu sendiri.', to: '/dashboard', cta: 'Buka dashboard' },
   { no: '5', title: 'Tambahkan daftar tamu', text: 'Masukkan nama tamu agar setiap orang mendapat tautan dengan namanya sendiri.', to: '/dashboard', cta: 'Kelola tamu' },
   { no: '6', title: 'Bagikan dan pantau', text: 'Salin tautan, kirim lewat Instagram, lalu pantau konfirmasi hadir dan ucapan di dashboard.', to: '/dashboard', cta: 'Lihat RSVP' },

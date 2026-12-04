@@ -1,6 +1,6 @@
 // Daftar template per kategori. Setiap template punya foto sesuai kategori.
 export const CATEGORY_COUNTS={
-  'Pernikahan':13,
+  'Pernikahan':12,
   'Ulang tahun':10,
   'Wisuda':10,
   'Sempro/Semhas':10,
@@ -14,7 +14,6 @@ export const CATEGORIES=['Semua',...Object.keys(CATEGORY_COUNTS)];
 // Foto per kategori (Unsplash)
 const PHOTOS={
   'Pernikahan':[
-   'https://githubusercontent.com',
     'https://images.unsplash.com/photo-1519741497674-611481863552?w=600&h=900&fit=crop&q=80',
     'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=600&h=900&fit=crop&q=80',
     'https://images.unsplash.com/photo-1583939003579-730e3918a45a?w=600&h=900&fit=crop&q=80',
@@ -127,12 +126,12 @@ const seeds=[
   {id:'sage',name:'Sage',style:'Minimalis',design:'minimal',category:'Pernikahan',tag:'Pilihan',event:'THE WEDDING OF',names:'Lia & Fajar',date:'10 · 07 · 2027',bg:'#E6EADF',fg:'#33402D'},
   {id:'gala',name:'Gala',style:'Elegan',design:'playful',category:'Ulang tahun',tag:'Populer',event:'HAPPY BIRTHDAY',names:'Sinta 30',date:'08 · 03 · 2027',bg:'#F2DDD6',fg:'#5A3029'},
   {id:'toga',name:'Toga',style:'Klasik',design:'classic',category:'Wisuda',tag:'Pilihan',event:'GRADUATION',names:'Bima, S.T.',date:'14 · 08 · 2027',bg:'#DCE6EA',fg:'#243B47'},
-  {id:'sidang',name:'Sidang',style:'Formal',design:'minimal',category:'Sempro/Semhas',tag:'Akademik',event:'SEMPRO / SEMHAS',names:'Rani Putri',date:'[TANGGAL]',bg:'#E9E6E0',fg:'#2A2926'},
-  {id:'iftar',name:'Iftar',style:'Hangat',design:'classic',category:'Bukber & Khitanan',tag:'Hangat',event:'BUKA PUASA BERSAMA',names:'Bukber Alumni',date:'[TANGGAL]',bg:'#EADFC8',fg:'#4A3A1E'},
+  {id:'sidang',name:'Sidang',style:'Formal',design:'minimal',category:'Sempro/Semhas',tag:'Akademik',event:'SEMPRO / SEMHAS',names:'Rani Putri',date:'18 · 06 · 2027',bg:'#E9E6E0',fg:'#2A2926'},
+  {id:'iftar',name:'Iftar',style:'Hangat',design:'classic',category:'Bukber & Khitanan',tag:'Hangat',event:'BUKA PUASA BERSAMA',names:'Bukber Alumni',date:'22 · 03 · 2027',bg:'#EADFC8',fg:'#4A3A1E'},
   {id:'tirta',name:'Tirta',style:'Ceria',design:'playful',category:'Bukber & Khitanan',tag:'Ceria',event:'UNDANGAN KHITANAN',names:'Aksa',date:'24 · 01 · 2027',bg:'#DCE6EA',fg:'#243B47'},
-  {id:'forum',name:'Forum',style:'Formal',design:'modern',category:'Acara kantor',tag:'Profesional',event:'ANNUAL GATHERING',names:'[NAMA ACARA]',date:'[TANGGAL]',bg:'#E9E6E0',fg:'#2A2926'},
-  {id:'aqiqah-1',name:'Cahaya',style:'Hangat',design:'botanical',category:'Aqiqah & Tasyakuran',tag:'Baru',event:'AQIQAH & TASYAKURAN',names:'Aksa Zahran',date:'[TANGGAL]',bg:'#FBF1DC',fg:'#66502D'},
-  {id:'anniv-1',name:'Memoria',style:'Klasik',design:'film',category:'Anniversary & Reuni',tag:'Pilihan',event:'ANNIVERSARY',names:'5 Tahun Bersama',date:'[TANGGAL]',bg:'#E8E0EE',fg:'#49364F'},
+  {id:'forum',name:'Forum',style:'Formal',design:'modern',category:'Acara kantor',tag:'Profesional',event:'ANNUAL GATHERING',names:'Pride Summit',date:'12 · 09 · 2027',bg:'#E9E6E0',fg:'#2A2926'},
+  {id:'aqiqah-1',name:'Cahaya',style:'Hangat',design:'botanical',category:'Aqiqah & Tasyakuran',tag:'Baru',event:'AQIQAH & TASYAKURAN',names:'Aksa Zahran',date:'05 · 04 · 2027',bg:'#FBF1DC',fg:'#66502D'},
+  {id:'anniv-1',name:'Memoria',style:'Klasik',design:'film',category:'Anniversary & Reuni',tag:'Pilihan',event:'ANNIVERSARY',names:'5 Tahun Bersama',date:'14 · 10 · 2027',bg:'#E8E0EE',fg:'#49364F'},
 ];
 
 const styles=[
@@ -175,7 +174,7 @@ export const TEMPLATES=Object.keys(CATEGORY_COUNTS).flatMap(cat=>{
       category:cat,
       tag:i===0?'Pilihan':'Bisa diedit',
       event,names,
-      date:'[TANGGAL]',
+      date:'20 · 06 · 2027',
       bg,fg,
       img:photoFor(cat,i+1)
     });

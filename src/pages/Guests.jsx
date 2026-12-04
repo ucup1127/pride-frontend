@@ -616,6 +616,24 @@ export default function Guests({ packageAccess }) {
               <div><dt>Nomor RSVP</dt><dd>{detailGuest.telepon || '—'}</dd></div>
               <div><dt>Jumlah undangan</dt><dd>{detailGuest.jumlah || 1} orang</dd></div>
               <div><dt>Status RSVP</dt><dd>{guestStatus(detailGuest.status).label}</dd></div>
+              {detailGuest.slug && (
+                <div>
+                  <dt>Tautan personal</dt>
+                  <dd className="payment-copy-row">
+                    <span>{`${window.location.origin}/u/${detailGuest.slug}`}</span>
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`${window.location.origin}/u/${detailGuest.slug}`);
+                        setNotice(`Tautan personal untuk ${detailGuest.nama} disalin.`);
+                      }}
+                    >
+                      Salin
+                    </button>
+                  </dd>
+                </div>
+              )}
               {detailGuest.catatan && <div><dt>Catatan</dt><dd>{detailGuest.catatan}</dd></div>}
             </dl>
           </section>

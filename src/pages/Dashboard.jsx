@@ -120,13 +120,36 @@ export default function Dashboard({ packageAccess }) {
             {template && <TemplateCover template={template} height={180} />}
             <div className="dash__template-info">
               <strong>{invitation?.judul || template?.name || 'Pilih desain undangan'}</strong>
-              <span>{invitation ? 'Undangan aktif' : 'Belum ada undangan aktif'}</span>
+              <span>
+                {invitation
+                  ? invitation.status === 'published'
+                    ? `Terbit · /u/${invitation.slug}`
+                    : 'Draft · belum dipublikasikan'
+                  : 'Belum ada undangan aktif'}
+              </span>
             </div>
             <div className="dash__template-actions">
-              <Button to={invitation ? `/undangan?template=${template?.id || 'aurelia'}` : '/katalog'} size="sm" block>
+              <Button
+                to={
+                  invitation?.status === 'published' && invitation?.slug
+                    ? `/u/${invitation.slug}`
+                    : `/undangan?template=${template?.id || 'aurelia'}`
+                }
+                size="sm"
+                block
+              >
                 Pratinjau
               </Button>
-              <Button to="/editor" variant="primary" size="sm" block>
+              <Button
+                to={
+                  invitation
+                    ? `/editor?id=${encodeURIComponent(invitation.id)}&template=${encodeURIComponent(invitation.templateId || template?.id || 'aurelia')}`
+                    : '/editor'
+                }
+                variant="primary"
+                size="sm"
+                block
+              >
                 Edit
               </Button>
             </div>
@@ -150,7 +173,14 @@ export default function Dashboard({ packageAccess }) {
               </p>
             )}
             {invitation && (
-              <Link to={`/undangan?template=${template?.id || 'aurelia'}`} className="dash__text-link">
+              <Link
+                to={
+                  invitation.status === 'published' && invitation.slug
+                    ? `/u/${invitation.slug}`
+                    : `/undangan?template=${template?.id || 'aurelia'}`
+                }
+                className="dash__text-link"
+              >
                 Lihat undangan <span aria-hidden="true">→</span>
               </Link>
             )}

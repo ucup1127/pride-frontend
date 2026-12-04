@@ -138,7 +138,13 @@ export default function Login() {
         <div className="auth-login__card">
           <div className="auth-login__heading">
             <h2 className="display">{isRegistering ? 'Buat akun' : 'Masuk ke akun'}</h2>
-            <p>{isRegistering ? 'Isi data untuk membuat akun Pride.' : 'Masuk dengan Google atau gunakan email dan kata sandi.'}</p>
+            <p>
+              {isRegistering
+                ? 'Isi data untuk membuat akun Pride.'
+                : googleLoginEnabled
+                  ? 'Masuk dengan Google atau gunakan email dan kata sandi.'
+                  : 'Masuk menggunakan email dan kata sandi akun Pride kamu.'}
+            </p>
           </div>
 
           {plan && (
@@ -183,7 +189,7 @@ export default function Login() {
             <div className="field">
               <div className="auth-login__password-label">
                 <label htmlFor="login-password">Kata sandi</label>
-                <Link to="/bantuan">Lupa kata sandi?</Link>
+                {!isRegistering && <Link to="/lupa-sandi">Lupa kata sandi?</Link>}
               </div>
               <input
                 id="login-password"
@@ -221,12 +227,6 @@ export default function Login() {
                 aria-busy={busy}
               />
             </div>
-          )}
-
-          {!googleLoginEnabled && !DEMO_MODE && (
-            <p className="auth-login__google-note" role="note">
-              Login Google belum dikonfigurasi. Isi Client ID Google untuk mengaktifkannya.
-            </p>
           )}
 
           <p className="auth-login__help">

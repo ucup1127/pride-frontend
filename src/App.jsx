@@ -21,6 +21,8 @@ import AdminPayments from './pages/AdminPayments';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminUsers from './pages/AdminUsers';
 import AdminSettings from './pages/AdminSettings';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -47,10 +49,14 @@ export default function App() {
         <Route path="/katalog" element={<Katalog />} />
         <Route path="/editor" element={<RequireAuth><RequirePaidPlan><EditorTemplate /></RequirePaidPlan></RequireAuth>} />
         <Route path="/undangan" element={<Undangan />} />
+        <Route path="/undangan/:slug" element={<Undangan />} />
+        <Route path="/u/:slug" element={<Undangan />} />
         <Route path="/tutorial" element={<Tutorial />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/bantuan" element={<Bantuan />} />
         <Route path="/masuk" element={<Login />} />
+        <Route path="/lupa-sandi" element={<ForgotPassword />} />
+        <Route path="/reset-sandi" element={<ResetPassword />} />
         <Route path="/dashboard" element={<RequireAuth><RequirePaidPlan><Dashboard /></RequirePaidPlan></RequireAuth>} />
         <Route path="/dashboard/tamu" element={<RequireAuth><RequirePaidPlan><Guests /></RequirePaidPlan></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth><AdminDashboard /></RequireAuth>} />

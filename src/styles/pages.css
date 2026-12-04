@@ -6016,3 +6016,56 @@
     position: static;
   }
 }
+
+.editor-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.editor-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.editor-submit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.editor-published-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--gold-deco);
+  border-radius: 14px;
+  background: #fbf8f1;
+}
+
+.editor-published-box code {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.editor-published-box__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.help-card__body span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .editor-grid-2,
+  .editor-grid-3,
+  .editor-submit-row {
+    grid-template-columns: 1fr;
+  }
+}

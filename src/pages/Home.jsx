@@ -204,7 +204,7 @@ export default function Home() {
             wisuda, ujian, bukber, hingga ucapan custom, semuanya bisa selesai dalam hitungan menit.
           </p>
           <div className="hero__cta">
-            <Button to="/paket" variant="primary" size="lg">Lihat Template</Button>
+            <Button to="/katalog" variant="primary" size="lg">Lihat Template</Button>
             <Button to="/undangan" size="lg">Contoh Undangan</Button>
           </div>
           <ul className="hero__points">
@@ -317,8 +317,8 @@ export default function Home() {
       <section className="section section--dark cta-band">
         <div className="container stack center gap-24">
           <h2 className="display">Siap membuat undanganmu?</h2>
-          <p>Mulai dari memilih template. Data bisa kamu ubah kapan saja sebelum undangan disebar.</p>
-          <Button to="/masuk" variant="light" size="lg">Mulai buat undangan</Button>
+          <p>Pilih paket, selesaikan pembayaran, lalu edit template undanganmu kapan saja.</p>
+          <Button to="/paket" variant="light" size="lg">Mulai buat undangan</Button>
         </div>
       </section>
     </Layout>

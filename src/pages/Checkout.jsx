@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import { useAuth } from '../auth';
 import { formatPackagePrice, getPackage, PACKAGES } from '../data/packages';
 import {
+  cancelManualOrder,
   createManualOrder,
   getManualOrder,
   getPaymentOptions,
@@ -19,6 +20,7 @@ const STATUS_LABELS = {
   refunded: 'Refund telah dicatat admin',
   rejected: 'Pembayaran belum dapat diverifikasi',
   expired: 'Pesanan kedaluwarsa',
+  cancelled: 'Pesanan dibatalkan',
 };
 
 const METHOD_LABELS = {
@@ -159,6 +161,26 @@ export default function Checkout() {
       setOrder(result);
     } catch (submitError) {
       setError(submitError.message || 'Laporan pembayaran gagal dikirim.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelCurrentOrder = async () => {
+    if (!order) return;
+    setError('');
+    setBusy(true);
+    try {
+      await cancelManualOrder(order.id);
+      setOrder(null);
+      setInstructions(null);
+      localStorage.removeItem('pride-last-order');
+      localStorage.removeItem('pride-last-order-plan');
+      const next = new URLSearchParams(params);
+      next.delete('order');
+      setParams(next, { replace: true });
+    } catch (cancelError) {
+      setError(cancelError.message || 'Pesanan gagal dibatalkan.');
     } finally {
       setBusy(false);
     }
@@ -371,6 +393,15 @@ export default function Checkout() {
                   <p className="payment-policy">
                     Pastikan nominal pembayaran sesuai hingga digit terakhir. Jika jumlah kurang atau lebih, admin akan menghubungi Anda dan mencatat penyesuaian/refund.
                   </p>
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    style={{ marginTop: 12 }}
+                    disabled={busy}
+                    onClick={cancelCurrentOrder}
+                  >
+                    Batalkan &amp; pilih metode lain
+                  </button>
                 </>
               )}
 
@@ -397,6 +428,25 @@ export default function Checkout() {
               )}
               {order.status === 'expired' && (
                 <p className="payment-policy">Pesanan kedaluwarsa. Kembali ke halaman paket untuk membuat pesanan baru.</p>
+              )}
+              {order.status === 'cancelled' && (
+                <div className="payment-policy">
+                  <p>Pesanan ini telah dibatalkan. Silakan buat pesanan baru untuk melanjutkan pembayaran.</p>
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--sm"
+                    style={{ marginTop: 10 }}
+                    onClick={() => {
+                      setOrder(null);
+                      setInstructions(null);
+                      const next = new URLSearchParams(params);
+                      next.delete('order');
+                      setParams(next, { replace: true });
+                    }}
+                  >
+                    Pilih metode pembayaran baru
+                  </button>
+                </div>
               )}
               {order.status === 'rejected' && (
                 <p className="payment-policy">Pembayaran belum dapat diverifikasi. Catatan admin: {order.reviewNote || 'Silakan hubungi bantuan Pride.'}</p>

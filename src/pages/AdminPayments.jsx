@@ -22,6 +22,7 @@ const STATUS_LABELS = {
   refunded: 'Refund tercatat',
   expired: 'Kedaluwarsa',
   rejected: 'Ditolak',
+  cancelled: 'Dibatalkan pelanggan',
 };
 
 const METHOD_LABELS = {
