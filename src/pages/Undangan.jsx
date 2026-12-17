@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { findTemplate } from '../data/templates';
 import { getDesignProfile, getInvitationCopy } from '../data/invitationThemes';
 import { resolveMusicTrack } from '../data/music';
+import OliveRoyalInvitation from '../components/OliveRoyalInvitation';
 import {
   getGuestBySlug,
   listWishes,
@@ -355,6 +356,45 @@ export default function Undangan() {
     musicUrl: draft.musicUrl,
     template,
   });
+
+  if (design === 'olive-royal') {
+    return (
+      <OliveRoyalInvitation
+        slug={slug}
+        template={template}
+        copy={copy}
+        draft={draft}
+        guestName={guestName}
+        first={first}
+        second={second}
+        titleText={titleText}
+        coverPhoto={coverPhoto}
+        bridePhoto={bridePhoto}
+        groomPhoto={groomPhoto}
+        galleryPhotos={galleryPhotos}
+        countdown={countdown}
+        hasBankGift={hasBankGift}
+        copied={copied}
+        handleCopyBank={handleCopyBank}
+        plan={plan}
+        wishes={wishes}
+        form={form}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        sending={sending}
+        error={error}
+        sent={sent}
+        audioRef={audioRef}
+        resolvedMusic={resolvedMusic}
+        playing={playing}
+        setPlaying={setPlaying}
+        toggleMusic={toggleMusic}
+        opened={opened}
+        handleOpenInvitation={handleOpenInvitation}
+        formatAttendanceLabel={formatAttendanceLabel}
+      />
+    );
+  }
 
   const coverHeadline = (
     <>

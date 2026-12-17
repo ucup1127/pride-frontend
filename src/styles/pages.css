@@ -3363,6 +3363,16 @@
   border-radius: 48% 48% 12px 12px;
 }
 
+.template-cover--olive-royal .template-cover__overlay {
+  background: linear-gradient(180deg, rgba(127, 96, 0, 0.08) 25%, rgba(127, 96, 0, 0.86) 100%);
+}
+
+.template-cover--olive-royal::before {
+  inset: 14px;
+  border-color: rgba(255, 255, 255, 0.48);
+  border-radius: 16px;
+}
+
 .template-cover--botanical .template-cover__ornament {
   top: 21%;
   font-size: 30px;

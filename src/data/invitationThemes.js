@@ -278,6 +278,14 @@ export const DESIGN_PROFILES = {
     badge: 'ANALOG 35MM',
     motion: 'shutter',
   },
+  'olive-royal': {
+    id: 'olive-royal',
+    label: 'Royal Olive Watercolor',
+    layout: 'olive-royal',
+    ornament: 'leaf',
+    badge: 'ROYAL OLIVE',
+    motion: 'sway',
+  },
 };
 
 export function getDesignProfile(design) {

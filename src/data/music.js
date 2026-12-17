@@ -7,7 +7,7 @@ export const MUSIC_TRACKS = [
     name: 'Piano Romantis',
     mood: 'Lembut · Instrumental',
     url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-    designs: ['romantic', 'blush'],
+    designs: ['romantic', 'blush', 'olive-royal'],
     categories: ['Pernikahan'],
   },
   {
