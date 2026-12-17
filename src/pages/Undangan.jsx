@@ -170,8 +170,9 @@ export default function Undangan() {
   const plan = invitation?.plan || 'premium';
   const guestName = guestRecord?.nama || params.get('to') || 'Tamu Undangan';
 
+  const copy = getInvitationCopy(template);
   const titleText = draft.title || invitation?.judul || template.names;
-  const [first, second] = titleText.includes('&')
+  const [first, second] = copy.isCouple && titleText.includes('&')
     ? titleText.split('&').map((s) => s.trim())
     : [titleText, null];
 
@@ -346,10 +347,9 @@ export default function Undangan() {
 
   const design = template.design || 'editorial';
   const profile = getDesignProfile(design);
-  const copy = getInvitationCopy(template);
   const themeBg = draft.color || template.bg;
   const hasBankGift = Boolean(draft.bankAccount && draft.bankName);
-  const hasSecondPerson = Boolean(second || draft.groomName);
+  const hasSecondPerson = copy.isCouple && Boolean(second || draft.groomName);
   const resolvedMusic = resolveMusicTrack({
     musicId: draft.musicId,
     musicUrl: draft.musicUrl,
@@ -531,7 +531,7 @@ export default function Undangan() {
           <div className="inv-eyebrow">{copy.coupleHeading}</div>
           <div className="inv-person">
             <Placeholder className="inv-photo--arch" src={bridePhoto || coverPhoto} />
-            <h2 className="display">{draft.brideName || first || 'Nadia Putri'}</h2>
+            <h2 className="display">{draft.brideName || first || template.names}</h2>
             <p>{draft.brideParents || copy.defaultParent1}</p>
           </div>
           {hasSecondPerson && (
@@ -539,7 +539,7 @@ export default function Undangan() {
               <div className="inv-amp">&amp;</div>
               <div className="inv-person">
                 <Placeholder className="inv-photo--arch" src={groomPhoto || template.img} />
-                <h2 className="display">{draft.groomName || second || 'Raka Pratama'}</h2>
+                <h2 className="display">{draft.groomName || second}</h2>
                 <p>{draft.groomParents || copy.defaultParent2 || copy.defaultParent1}</p>
               </div>
             </>
@@ -594,13 +594,13 @@ export default function Undangan() {
 
         {hasBankGift && (
           <section className="inv-event" style={{ paddingTop: 0 }}>
-            <div className="inv-eyebrow">LOVE GIFT · AMPLOP DIGITAL</div>
+            <div className="inv-eyebrow">{copy.giftHeading}</div>
             <div className="inv-card">
               <h3 className="display">{draft.bankName}</h3>
               <p style={{ fontSize: '1.15rem', fontWeight: 'bold', letterSpacing: '1px', margin: '0.5rem 0' }}>
                 {draft.bankAccount}
               </p>
-              <p>a.n. {draft.bankHolder || first || 'Tuan Rumah'}</p>
+              <p>a.n. {draft.bankHolder || first || copy.coupleHeading}</p>
               <button type="button" className="btn btn--sm" style={{ marginTop: '0.75rem' }} onClick={handleCopyBank}>
                 {copied ? '✓ Nomor Rekening Tersalin' : 'Salin Nomor Rekening'}
               </button>

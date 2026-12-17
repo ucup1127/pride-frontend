@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import { useToast } from '../components/Feedback';
 import { findTemplate } from '../data/templates';
 import { MUSIC_TRACKS, getDefaultMusic, resolveMusicTrack } from '../data/music';
+import { getInvitationCopy } from '../data/invitationThemes';
 import { useAuth } from '../auth';
 import {
   createUndangan,
@@ -62,6 +63,7 @@ export default function EditorTemplate({ packageAccess }) {
 
   const recommendedMusic = getDefaultMusic(template);
   const music = resolveMusicTrack({ musicId, template });
+  const copy = getInvitationCopy(template);
 
   useEffect(() => {
     let active = true;
@@ -329,34 +331,58 @@ export default function EditorTemplate({ packageAccess }) {
 
           <div className="editor-grid-2">
             <label className="field">
-              Mempelai / Tuan rumah 1
-              <input className="input" value={form.brideName} onChange={(e) => setForm({ ...form, brideName: e.target.value })} placeholder="Nama lengkap" />
+              {copy.person1Label}
+              <input
+                className="input"
+                value={form.brideName}
+                onChange={(e) => setForm({ ...form, brideName: e.target.value })}
+                placeholder={copy.person1Placeholder}
+              />
             </label>
             <label className="field">
-              Keterangan orang tua 1
-              <input className="input" value={form.brideParents} onChange={(e) => setForm({ ...form, brideParents: e.target.value })} placeholder="Putri dari Bapak ... & Ibu ..." />
+              {copy.person1NoteLabel}
+              <input
+                className="input"
+                value={form.brideParents}
+                onChange={(e) => setForm({ ...form, brideParents: e.target.value })}
+                placeholder={copy.person1NotePlaceholder}
+              />
             </label>
+            {copy.isCouple && (
+              <>
+                <label className="field">
+                  {copy.person2Label}
+                  <input
+                    className="input"
+                    value={form.groomName}
+                    onChange={(e) => setForm({ ...form, groomName: e.target.value })}
+                    placeholder={copy.person2Placeholder}
+                  />
+                </label>
+                <label className="field">
+                  {copy.person2NoteLabel}
+                  <input
+                    className="input"
+                    value={form.groomParents}
+                    onChange={(e) => setForm({ ...form, groomParents: e.target.value })}
+                    placeholder={copy.person2NotePlaceholder}
+                  />
+                </label>
+              </>
+            )}
             <label className="field">
-              Mempelai / Tuan rumah 2
-              <input className="input" value={form.groomName} onChange={(e) => setForm({ ...form, groomName: e.target.value })} placeholder="Nama lengkap" />
-            </label>
-            <label className="field">
-              Keterangan orang tua 2
-              <input className="input" value={form.groomParents} onChange={(e) => setForm({ ...form, groomParents: e.target.value })} placeholder="Putra dari Bapak ... & Ibu ..." />
-            </label>
-            <label className="field">
-              Waktu acara 1 (Akad / Pembukaan)
+              {copy.time1Label}
               <input className="input" value={form.akadTime} onChange={(e) => setForm({ ...form, akadTime: e.target.value })} />
             </label>
             <label className="field">
-              Waktu acara 2 (Resepsi / Inti)
+              {copy.time2Label}
               <input className="input" value={form.resepsiTime} onChange={(e) => setForm({ ...form, resepsiTime: e.target.value })} />
             </label>
           </div>
 
           <div className="editor-grid-3">
             <label className="field">
-              Bank amplop digital (opsional)
+              {copy.bankLabel}
               <input className="input" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="BCA / Mandiri / BRI" />
             </label>
             <label className="field">
@@ -383,10 +409,10 @@ export default function EditorTemplate({ packageAccess }) {
               <span className="editor-section-icon">▣</span>
               <div>
                 <h2 className="display">Foto &amp; Galeri ({photos.gallery.length}/{galleryLimit})</h2>
-                <p>Unggah foto sampul, mempelai, dan galeri momen sesuai kuota paket {plan}.</p>
+                <p>{copy.photosHelp} paket {plan}.</p>
               </div>
             </div>
-            <div className="editor-grid-3">
+            <div className={copy.isCouple ? 'editor-grid-3' : 'editor-grid-2'}>
               <label className="field">
                 Foto sampul
                 <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('cover', e)} />
@@ -395,19 +421,21 @@ export default function EditorTemplate({ packageAccess }) {
                 )}
               </label>
               <label className="field">
-                Foto mempelai / tuan rumah 1
+                {copy.photo1Label}
                 <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('bride', e)} />
                 {photos.bride && (
                   <button type="button" className="text-link" onClick={() => setPhotos((p) => ({ ...p, bride: '' }))}>Hapus foto 1</button>
                 )}
               </label>
-              <label className="field">
-                Foto mempelai / tuan rumah 2
-                <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('groom', e)} />
-                {photos.groom && (
-                  <button type="button" className="text-link" onClick={() => setPhotos((p) => ({ ...p, groom: '' }))}>Hapus foto 2</button>
-                )}
-              </label>
+              {copy.isCouple && (
+                <label className="field">
+                  {copy.photo2Label}
+                  <input className="input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleSinglePhotoUpload('groom', e)} />
+                  {photos.groom && (
+                    <button type="button" className="text-link" onClick={() => setPhotos((p) => ({ ...p, groom: '' }))}>Hapus foto 2</button>
+                  )}
+                </label>
+              )}
             </div>
             <label className="field">
               Tambah foto galeri (maksimal {galleryLimit} foto)
