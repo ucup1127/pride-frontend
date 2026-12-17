@@ -978,6 +978,10 @@
     margin-top: 6px;
   }
 
+  .navbar__actions--auth {
+    grid-template-columns: 1.35fr 0.65fr;
+  }
+
   .navbar__actions .btn,
   .navbar__login {
     display: inline-flex;
@@ -987,6 +991,15 @@
     padding: 10px 12px;
     border-radius: 999px;
     text-align: center;
+  }
+
+  button.navbar__login {
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
   }
 
   .hero {
@@ -1154,6 +1167,10 @@
 
   .plan-card {
     padding: 28px 23px;
+  }
+
+  .plan-card__price {
+    font-size: 36px;
   }
 
   .plan-card h2 {
@@ -2928,8 +2945,18 @@
     flex-direction: column;
   }
 
-  .editor-step-pill {
+  .editor-top-actions__links,
+  .editor-top-actions__meta {
+    display: flex;
     width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .editor-step-pill {
+    flex: 1 1 200px;
     text-align: center;
   }
 
@@ -4894,6 +4921,18 @@
 
   .dash__top > .btn {
     width: 100%;
+    justify-content: center;
+  }
+
+  .dash__top-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .dash__top-actions .btn {
     justify-content: center;
   }
 

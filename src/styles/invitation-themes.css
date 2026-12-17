@@ -10,7 +10,23 @@
   --inv-font-script: 'Great Vibes', 'Cormorant Garamond', cursive;
   --inv-font-mono: 'Space Mono', monospace;
   --inv-accent: #98764a;
+  overflow-x: clip;
   font-family: var(--inv-font-body);
+}
+
+.inv-music-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.26);
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .inv .display,
@@ -776,7 +792,9 @@
 @media (max-width: 720px) {
   .inv--editorial .inv-cover {
     grid-template-columns: 1fr;
-    padding: 36px 22px;
+    min-height: auto;
+    gap: 22px;
+    padding: 32px 18px;
     text-align: center;
   }
 
@@ -788,6 +806,10 @@
     text-align: center;
   }
 
+  .inv--editorial .inv-names {
+    font-size: clamp(32px, 9.2vw, 44px);
+  }
+
   .inv--editorial .inv-to {
     align-items: center;
     border-left: none;
@@ -795,8 +817,10 @@
   }
 
   .inv--editorial .inv-photo--cover {
-    height: 260px;
-    box-shadow: 8px 8px 0 rgba(46, 37, 25, 0.14);
+    width: calc(100% - 8px);
+    height: 240px;
+    margin: 0 auto;
+    box-shadow: 6px 6px 0 rgba(46, 37, 25, 0.14);
   }
 
   .inv--editorial .inv-event-cards,
@@ -807,8 +831,14 @@
     grid-template-columns: 1fr;
   }
 
+  .inv--editorial .inv-gallery__grid > div:first-child {
+    grid-row: auto;
+    min-height: 200px;
+  }
+
   .inv--modern .inv-cover {
-    padding: 28px 18px;
+    min-height: 520px;
+    padding: 24px 16px;
   }
 
   .inv--modern .inv-cover::before {
@@ -816,7 +846,114 @@
   }
 
   .inv--modern .inv-cover__glass {
-    padding: 20px;
+    padding: 20px 18px;
+  }
+
+  .inv--modern .inv-names {
+    font-size: clamp(28px, 8.5vw, 40px);
+  }
+}
+
+@media (max-width: 600px) {
+  .inv-music-btn {
+    right: 14px;
+    bottom: 14px;
+    padding: 9px 14px;
+    font-size: 12px;
+  }
+
+  .inv-footer {
+    padding-bottom: 84px;
+  }
+
+  .inv-ornament--corner {
+    width: 56px;
+    height: 56px;
+  }
+
+  .inv-ornament--tl {
+    top: 14px;
+    left: 14px;
+  }
+
+  .inv-ornament--br {
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .inv--minimal .inv-cover {
+    min-height: 500px;
+    gap: 16px;
+    padding: 38px 20px;
+  }
+
+  .inv--minimal .inv-photo--cover {
+    width: 100%;
+    height: 210px;
+  }
+
+  .inv--romantic .inv-names {
+    font-size: clamp(38px, 11vw, 54px);
+  }
+
+  .inv--romantic .inv-photo--cover,
+  .inv--playful .inv-photo--cover {
+    width: min(74%, 235px);
+    height: 225px;
+  }
+
+  .inv--romantic .inv-person h2 {
+    font-size: clamp(24px, 7vw, 32px);
+  }
+
+  .inv--arched .inv-photo--cover {
+    width: min(76%, 260px);
+    height: 235px;
+    outline-offset: 6px;
+  }
+
+  .inv--arched .inv-card {
+    padding-top: 22px;
+    border-radius: 32px 32px 14px 14px;
+  }
+
+  .inv--film .inv-polaroid-frame {
+    width: min(92%, 330px);
+    padding: 12px 12px 18px;
+  }
+
+  .inv--film .inv-polaroid-frame .inv-photo--cover {
+    height: 210px;
+  }
+
+  .inv--film .inv-gallery__strip {
+    padding: 22px 10px;
+  }
+
+  .inv--film .inv-gallery__grid {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 400px) {
+  .inv-couple {
+    gap: 6px;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .inv-person h2 {
+    font-size: 18px;
+  }
+
+  .inv-amp {
+    font-size: 24px;
+  }
+
+  .inv-seal-badge {
+    padding: 4px 10px;
+    font-size: 9px;
+    letter-spacing: 0.14em;
   }
 }
 

@@ -46,7 +46,7 @@ export default function Navbar() {
               <Link to="/admin/payments" onClick={() => setOpen(false)}>Verifikasi pembayaran</Link>
             </>
           )}
-          <div className="navbar__actions">
+          <div className={`navbar__actions${session ? ' navbar__actions--auth' : ''}`}>
             {session ? (
               <>
                 <Button to="/dashboard" variant="primary" size="sm" onClick={() => setOpen(false)}>

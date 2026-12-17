@@ -262,11 +262,11 @@ export default function EditorTemplate({ packageAccess }) {
           Template {template.name} · Paket {plan} · Status: <strong>{status === 'published' ? 'Terbit (Publik)' : 'Draft'}</strong>.
         </p>
         <div className="editor-top-actions">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+          <div className="editor-top-actions__links">
             <Link className="text-link" to="/dashboard">← Dashboard</Link>
             <Link className="text-link" to="/katalog">Semua template</Link>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <div className="editor-top-actions__meta">
             <span className="editor-step-pill">01 Detail <i>—</i> 02 Musik <i>—</i> 03 Publikasi</span>
             <button
               type="button"

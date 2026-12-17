@@ -415,22 +415,10 @@ export default function Undangan() {
           />
           <button
             type="button"
+            className="inv-music-btn"
             onClick={toggleMusic}
             title={`Putar musik: ${resolvedMusic.name}`}
             aria-label={playing ? `Jeda musik ${resolvedMusic.name}` : `Putar musik ${resolvedMusic.name}`}
-            style={{
-              position: 'fixed',
-              bottom: '20px',
-              right: '20px',
-              zIndex: 50,
-              borderRadius: '999px',
-              padding: '10px 16px',
-              background: '#111827',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.2)',
-              cursor: 'pointer',
-              fontSize: '13px',
-            }}
           >
             {playing ? '⏸ Jeda Musik' : '♫ Putar Musik'}
           </button>

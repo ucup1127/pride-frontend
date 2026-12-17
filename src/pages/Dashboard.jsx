@@ -106,7 +106,7 @@ export default function Dashboard({ packageAccess }) {
           <h1 className="display">Halo, {accountName}.</h1>
           <p>Kelola undangan, tamu, dan ucapan dalam satu tempat.</p>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <div className="dash__top-actions">
           <Button to="/katalog" variant="primary">
             Buat undangan <span aria-hidden="true">→</span>
           </Button>
