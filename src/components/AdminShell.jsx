@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
+import { ConfirmDialog, useToast } from './Feedback';
 
 const SIDEBAR_STORAGE_KEY = 'pride_admin_sidebar_collapsed';
 
@@ -89,6 +90,7 @@ export default function AdminShell({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { adminSession, signOutAdmin } = useAuth();
+  const toast = useToast();
 
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -98,6 +100,8 @@ export default function AdminShell({
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -121,8 +125,15 @@ export default function AdminShell({
     .toUpperCase();
 
   const handleLogout = async () => {
-    await signOutAdmin({ revokeServer: true });
-    navigate('/admin/login', { replace: true });
+    setLoggingOut(true);
+    try {
+      await signOutAdmin({ revokeServer: true });
+      toast.info('Sesi admin telah diakhiri dengan aman.');
+      navigate('/admin/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+      setConfirmLogout(false);
+    }
   };
 
   return (
@@ -223,7 +234,7 @@ export default function AdminShell({
             <button
               type="button"
               className="adm-icon-logout"
-              onClick={handleLogout}
+              onClick={() => setConfirmLogout(true)}
               title="Keluar & cabut semua sesi admin"
               aria-label="Keluar dari console admin"
             >
@@ -243,15 +254,38 @@ export default function AdminShell({
           >
             ☰ Menu Admin
           </button>
-          {pendingReviews > 0 && (
-            <Link to="/admin/payments" className="adm-pill-badge">
-              {pendingReviews} perlu verifikasi
-            </Link>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {pendingReviews > 0 && (
+              <Link to="/admin/payments" className="adm-pill-badge">
+                {pendingReviews} perlu verifikasi
+              </Link>
+            )}
+            <button
+              type="button"
+              className="adm-mobile-menu-btn"
+              onClick={() => setConfirmLogout(true)}
+              aria-label="Keluar dari console admin"
+            >
+              Keluar
+            </button>
+          </div>
         </div>
 
         <main className="adm-main">{children}</main>
       </div>
+
+      <ConfirmDialog
+        open={confirmLogout}
+        eyebrow="KEAMANAN ADMIN"
+        title="Keluar dari Admin Console?"
+        description="Sesi administrator akan diakhiri dan semua token akses aktif akan dicabut dari server."
+        confirmLabel="Ya, keluar"
+        cancelLabel="Batal"
+        danger
+        busy={loggingOut}
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { formatWhatsappHref } from '../components/AdminNav';
 import AdminShell from '../components/AdminShell';
+import { ConfirmDialog, useToast } from '../components/Feedback';
 import { formatPackagePrice, getPackage } from '../data/packages';
 import {
   approveAdminOrder,
@@ -48,6 +49,7 @@ const AUDIT_LABELS = {
 
 export default function AdminDashboard() {
   const { adminSession } = useAuth();
+  const toast = useToast();
   const [summary, setSummary] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
@@ -55,16 +57,17 @@ export default function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [pendingApproveOrder, setPendingApproveOrder] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async ({ force = false } = {}) => {
     setLoading(true);
     setError('');
     try {
       const [nextSummary, orderResult, auditResult] = await Promise.all([
-        getAdminSummary(),
-        listAdminOrders({ status: 'all', page: 1, pageSize: 12 }),
+        getAdminSummary({ force }),
+        listAdminOrders({ status: 'all', page: 1, pageSize: 12, light: true }),
         listAdminAuditLogs({ page: 1, pageSize: 6 }),
       ]);
       setSummary(nextSummary);
@@ -81,16 +84,23 @@ export default function AdminDashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
-  const handleQuickApprove = async (orderId) => {
-    setBusyId(orderId);
+  const confirmQuickApprove = async () => {
+    if (!pendingApproveOrder) return;
+    const order = pendingApproveOrder;
+    setBusyId(order.id);
     setError('');
     setNotice('');
     try {
-      await approveAdminOrder(orderId);
-      setNotice(`Pesanan ${orderId} disetujui dan paket pelanggan aktif.`);
-      await loadDashboard();
+      await approveAdminOrder(order.id);
+      const okMsg = `Pesanan ${order.id} disetujui dan paket ${getPackage(order.plan)?.name || order.plan} aktif untuk ${order.user?.name || order.user?.email || 'pelanggan'}.`;
+      setNotice(okMsg);
+      toast.success(okMsg);
+      setPendingApproveOrder(null);
+      await loadDashboard({ force: true });
     } catch (actionError) {
-      setError(actionError.message || 'Pesanan gagal disetujui.');
+      const errMsg = actionError.message || 'Pesanan gagal disetujui.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -122,7 +132,7 @@ export default function AdminDashboard() {
   return (
     <AdminShell
       pendingReviews={summary?.pendingReviews || 0}
-      onRefresh={loadDashboard}
+      onRefresh={() => loadDashboard({ force: true })}
       refreshing={loading}
     >
       <div className="adm-greeting">
@@ -421,7 +431,7 @@ export default function AdminDashboard() {
                                 type="button"
                                 className="adm-btn-coral-xs"
                                 disabled={busyId === order.id}
-                                onClick={() => handleQuickApprove(order.id)}
+                                onClick={() => setPendingApproveOrder(order)}
                               >
                                 {busyId === order.id ? '…' : 'Setujui'}
                               </button>
@@ -445,6 +455,21 @@ export default function AdminDashboard() {
           )}
         </article>
       </section>
+      <ConfirmDialog
+        open={Boolean(pendingApproveOrder)}
+        eyebrow="VERIFIKASI PEMBAYARAN"
+        title="Setujui & aktifkan paket?"
+        description={
+          pendingApproveOrder
+            ? `Aktifkan paket ${getPackage(pendingApproveOrder.plan)?.name || pendingApproveOrder.plan} (${formatPackagePrice(pendingApproveOrder.amount)}) untuk ${pendingApproveOrder.user?.name || pendingApproveOrder.user?.email || 'pelanggan'}?`
+            : ''
+        }
+        confirmLabel="Ya, setujui pembayaran"
+        cancelLabel="Batal"
+        busy={Boolean(busyId)}
+        onCancel={() => setPendingApproveOrder(null)}
+        onConfirm={confirmQuickApprove}
+      />
     </AdminShell>
   );
 }

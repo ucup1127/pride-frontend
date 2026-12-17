@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useAuth } from '../auth';
 import AdminShell from '../components/AdminShell';
+import { ConfirmDialog, useToast } from '../components/Feedback';
 import {
   disableAdmin2FA,
   enableAdmin2FA,
@@ -30,11 +31,13 @@ const EMPTY_FORM = {
 export default function AdminSettings() {
   const navigate = useNavigate();
   const { adminSession, updateAdminUser, signOutAdmin } = useAuth();
+  const toast = useToast();
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [pendingReviews, setPendingReviews] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -45,13 +48,13 @@ export default function AdminSettings() {
   const [disableForm, setDisableForm] = useState({ password: '', totpCode: '' });
   const [securityBusy, setSecurityBusy] = useState(false);
 
-  const loadSettings = useCallback(async () => {
+  const loadSettings = useCallback(async ({ forceSummary = false } = {}) => {
     setLoading(true);
     setError('');
     try {
       const [settings, summary] = await Promise.all([
         getAdminPaymentSettings(),
-        getAdminSummary(),
+        getAdminSummary({ force: forceSummary }),
       ]);
       setForm({
         bankEnabled: Boolean(settings.bankEnabled),
@@ -107,9 +110,13 @@ export default function AdminSettings() {
     setNotice('');
     try {
       await updateAdminPaymentSettings(form);
-      setNotice('Pengaturan rekening bank & QRIS berhasil disimpan dan aktif di halaman Checkout.');
+      const okMsg = 'Pengaturan rekening bank & QRIS berhasil disimpan dan aktif di Checkout.';
+      setNotice(okMsg);
+      toast.success(okMsg);
     } catch (err) {
-      setError(err.message || 'Pengaturan pembayaran gagal disimpan.');
+      const errMsg = err.message || 'Pengaturan pembayaran gagal disimpan.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSaving(false);
     }
@@ -124,8 +131,11 @@ export default function AdminSettings() {
       const qrDataUrl = await QRCode.toDataURL(res.otpAuthUri, { width: 220, margin: 1 });
       setTotpSetup({ secret: res.secret, qrDataUrl });
       setTotpCode('');
+      toast.info('Scan QR Code menggunakan aplikasi Authenticator.');
     } catch (err) {
-      setError(err.message || 'Gagal menyiapkan 2FA Authenticator.');
+      const errMsg = err.message || 'Gagal menyiapkan 2FA Authenticator.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSecurityBusy(false);
     }
@@ -141,9 +151,13 @@ export default function AdminSettings() {
       updateAdminUser({ totpEnabled: true });
       setTotpSetup(null);
       setTotpCode('');
-      setNotice('2FA Authenticator berhasil diaktifkan! Login admin berikutnya wajib memasukkan kode 6 digit.');
+      const okMsg = '2FA Authenticator berhasil diaktifkan!';
+      setNotice(okMsg);
+      toast.success(okMsg);
     } catch (err) {
-      setError(err.message || 'Gagal mengaktifkan 2FA.');
+      const errMsg = err.message || 'Gagal mengaktifkan 2FA.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSecurityBusy(false);
     }
@@ -158,9 +172,13 @@ export default function AdminSettings() {
       await disableAdmin2FA(disableForm);
       updateAdminUser({ totpEnabled: false });
       setDisableForm({ password: '', totpCode: '' });
-      setNotice('2FA Authenticator dinonaktifkan.');
+      const okMsg = '2FA Authenticator dinonaktifkan.';
+      setNotice(okMsg);
+      toast.info(okMsg);
     } catch (err) {
-      setError(err.message || 'Gagal menonaktifkan 2FA.');
+      const errMsg = err.message || 'Gagal menonaktifkan 2FA.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSecurityBusy(false);
     }
@@ -168,12 +186,22 @@ export default function AdminSettings() {
 
   const handleRevokeAllSessions = async () => {
     setSecurityBusy(true);
-    await signOutAdmin({ revokeServer: true });
-    navigate('/admin/login', { replace: true });
+    try {
+      await signOutAdmin({ revokeServer: true });
+      toast.info('Semua sesi admin telah dicabut.');
+      navigate('/admin/login', { replace: true });
+    } finally {
+      setSecurityBusy(false);
+      setConfirmRevokeAll(false);
+    }
   };
 
   return (
-    <AdminShell pendingReviews={pendingReviews} onRefresh={loadSettings} refreshing={loading}>
+    <AdminShell
+      pendingReviews={pendingReviews}
+      onRefresh={() => loadSettings({ forceSummary: true })}
+      refreshing={loading}
+    >
       <div className="adm-greeting">
         <div>
           <h1>Pengaturan Rekening, QRIS &amp; Keamanan</h1>
@@ -454,7 +482,7 @@ export default function AdminSettings() {
                   type="button"
                   className="adm-btn-ghost adm-btn-full"
                   disabled={securityBusy}
-                  onClick={handleRevokeAllSessions}
+                  onClick={() => setConfirmRevokeAll(true)}
                 >
                   Cabut Semua Sesi Admin &amp; Keluar
                 </button>
@@ -463,6 +491,19 @@ export default function AdminSettings() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmRevokeAll}
+        eyebrow="KEAMANAN SESI"
+        title="Cabut semua sesi admin?"
+        description="Seluruh sesi login administrator di semua perangkat akan diakhiri dan kamu harus login ulang."
+        confirmLabel="Ya, cabut & keluar"
+        cancelLabel="Batal"
+        danger
+        busy={securityBusy}
+        onCancel={() => setConfirmRevokeAll(false)}
+        onConfirm={handleRevokeAllSessions}
+      />
     </AdminShell>
   );
 }

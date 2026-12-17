@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth';
-import { adminLogin, getAdminAuthConfig, getAdminToken } from '../services/api';
+import { adminLogin, getAdminAuthConfig, getAdminToken, warmUpServer } from '../services/api';
 
 export default function AdminLogin() {
   const [params] = useSearchParams();
@@ -32,6 +32,7 @@ export default function AdminLogin() {
 
   useEffect(() => {
     let active = true;
+    warmUpServer();
     getAdminAuthConfig()
       .then((cfg) => {
         if (active) setRequiresSecurityCode(Boolean(cfg?.requiresSecurityCode));
@@ -89,7 +90,7 @@ export default function AdminLogin() {
 
         {expired && !error && (
           <div className="adm-auth-notice" role="status">
-            Sesi admin berakhir karena tidak ada aktivitas selama 30 menit. Silakan masuk ulang.
+            Sesi admin telah berakhir atau kedaluwarsa. Silakan masuk ulang untuk melanjutkan.
           </div>
         )}
 

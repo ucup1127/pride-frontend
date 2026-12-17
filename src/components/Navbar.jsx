@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Logo from './Logo';
 import Button from './Button';
 import { useAuth } from '../auth';
@@ -7,13 +7,11 @@ const LINKS=[{label:'Home',to:'/'},{label:'Acara',to:'/acara'},{label:'Fitur',to
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const { session, adminSession, signOut } = useAuth();
+  const { session, adminSession, requestSignOut } = useAuth();
 
   const handleLogout = () => {
-    signOut();
     setOpen(false);
-    navigate('/');
+    requestSignOut();
   };
   return (
     <header className="navbar">

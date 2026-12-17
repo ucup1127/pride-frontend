@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth';
 import AdminShell from '../components/AdminShell';
+import { ConfirmDialog, useToast } from '../components/Feedback';
 import { getPackage } from '../data/packages';
 import {
   assignAdminUserPackage,
@@ -15,6 +16,7 @@ const PAGE_SIZE = 20;
 
 export default function AdminUsers() {
   const { adminSession } = useAuth();
+  const toast = useToast();
   const currentUserId = adminSession?.user?.id;
 
   const [tab, setTab] = useState('users');
@@ -37,15 +39,16 @@ export default function AdminUsers() {
 
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [pendingRoleUser, setPendingRoleUser] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async ({ forceSummary = false } = {}) => {
     setLoading(true);
     setError('');
     try {
       const [summary, res] = await Promise.all([
-        getAdminSummary(),
+        getAdminSummary({ force: forceSummary }),
         listAdminUsers({ search: userQuery, page: userPage, pageSize: PAGE_SIZE }),
       ]);
       setPendingReviews(summary.pendingReviews || 0);
@@ -58,12 +61,12 @@ export default function AdminUsers() {
     }
   }, [userQuery, userPage]);
 
-  const loadInvitations = useCallback(async () => {
+  const loadInvitations = useCallback(async ({ forceSummary = false } = {}) => {
     setLoading(true);
     setError('');
     try {
       const [summary, res] = await Promise.all([
-        getAdminSummary(),
+        getAdminSummary({ force: forceSummary }),
         listAdminInvitations({ status: invStatus, search: invQuery, page: invPage, pageSize: PAGE_SIZE }),
       ]);
       setPendingReviews(summary.pendingReviews || 0);
@@ -81,17 +84,24 @@ export default function AdminUsers() {
     else loadInvitations();
   }, [tab, loadUsers, loadInvitations]);
 
-  const handleRoleToggle = async (user) => {
+  const confirmRoleToggle = async () => {
+    if (!pendingRoleUser) return;
+    const user = pendingRoleUser;
     const nextRole = user.role === 'admin' ? 'user' : 'admin';
     setBusyId(user.id);
     setError('');
     setNotice('');
     try {
       await updateAdminUserRole(user.id, nextRole);
-      setNotice(`Role ${user.email} diubah menjadi ${nextRole}.`);
+      const okMsg = `Role ${user.email} berhasil diubah menjadi ${nextRole}.`;
+      setNotice(okMsg);
+      toast.success(okMsg);
+      setPendingRoleUser(null);
       await loadUsers();
     } catch (err) {
-      setError(err.message || 'Gagal mengubah role pengguna.');
+      const errMsg = err.message || 'Gagal mengubah role pengguna.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -104,9 +114,13 @@ export default function AdminUsers() {
     try {
       const result = await createAdminResetLink(user.id);
       setGeneratedReset(result);
-      setNotice(`Tautan reset sekali pakai untuk ${result.email} dibuat (berlaku 30 menit).`);
+      const okMsg = `Tautan reset sekali pakai untuk ${result.email} dibuat (berlaku 30 menit).`;
+      setNotice(okMsg);
+      toast.success(okMsg);
     } catch (err) {
-      setError(err.message || 'Gagal membuat tautan reset.');
+      const errMsg = err.message || 'Gagal membuat tautan reset.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -119,10 +133,14 @@ export default function AdminUsers() {
     setNotice('');
     try {
       await assignAdminUserPackage(user.id, chosenPlan);
-      setNotice(`Paket pengguna ${user.email} diperbarui menjadi ${getPackage(chosenPlan)?.name || chosenPlan}.`);
-      await loadUsers();
+      const okMsg = `Paket ${user.email} berhasil diperbarui menjadi ${getPackage(chosenPlan)?.name || chosenPlan}.`;
+      setNotice(okMsg);
+      toast.success(okMsg);
+      await loadUsers({ forceSummary: true });
     } catch (err) {
-      setError(err.message || 'Gagal memperbarui paket pengguna.');
+      const errMsg = err.message || 'Gagal memperbarui paket pengguna.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -135,7 +153,7 @@ export default function AdminUsers() {
   return (
     <AdminShell
       pendingReviews={pendingReviews}
-      onRefresh={tab === 'users' ? loadUsers : loadInvitations}
+      onRefresh={() => (tab === 'users' ? loadUsers({ forceSummary: true }) : loadInvitations({ forceSummary: true }))}
       refreshing={loading}
     >
       <div className="adm-greeting">
@@ -277,7 +295,7 @@ export default function AdminUsers() {
                                 type="button"
                                 className="adm-btn-xs"
                                 disabled={isSelf || busyId === user.id}
-                                onClick={() => handleRoleToggle(user)}
+                                onClick={() => setPendingRoleUser(user)}
                               >
                                 {isSelf
                                   ? 'Akun Anda'
@@ -414,6 +432,22 @@ export default function AdminUsers() {
           </div>
         </footer>
       </section>
+      <ConfirmDialog
+        open={Boolean(pendingRoleUser)}
+        eyebrow="UBAH HAK AKSES"
+        title={pendingRoleUser?.role === 'admin' ? 'Turunkan ke akun user?' : 'Berikan hak akses admin?'}
+        description={
+          pendingRoleUser
+            ? `Ubah role akun ${pendingRoleUser.email} menjadi ${pendingRoleUser.role === 'admin' ? 'user biasa' : 'admin'}?`
+            : ''
+        }
+        confirmLabel="Ya, ubah role"
+        cancelLabel="Batal"
+        danger={pendingRoleUser?.role !== 'admin'}
+        busy={Boolean(busyId)}
+        onCancel={() => setPendingRoleUser(null)}
+        onConfirm={confirmRoleToggle}
+      />
     </AdminShell>
   );
 }

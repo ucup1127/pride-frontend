@@ -3,6 +3,7 @@ import { readSheet } from 'read-excel-file/browser';
 import writeXlsxFile from 'write-excel-file/browser';
 import Button from '../components/Button';
 import DashboardShell from '../components/DashboardShell';
+import { useToast } from '../components/Feedback';
 import { addGuest, bulkAddGuests, deleteGuest, listGuests, listUndangan } from '../services/api';
 
 const PAGE_SIZES = [50, 100, 200, 500];
@@ -114,10 +115,11 @@ export default function Guests({ packageAccess }) {
   const [deleting, setDeleting] = useState(false);
   const selectAllRef = useRef(null);
   const dialogCloseRef = useRef(null);
+  const toast = useToast();
 
   useEffect(() => {
     let active = true;
-    listUndangan()
+    listUndangan({ summary: true })
       .then((items) => {
         if (!active) return;
         setInvitations(items);
@@ -236,10 +238,14 @@ export default function Guests({ packageAccess }) {
     setGuests((current) => current.filter((guest) => !deletedIds.includes(guest.id)));
     setSelectedGuestIds((current) => current.filter((id) => !deletedIds.includes(id)));
     if (deletedIds.length) {
-      setNotice(`${deletedIds.length} tamu berhasil dihapus.`);
+      const msg = `${deletedIds.length} tamu berhasil dihapus.`;
+      setNotice(msg);
+      toast.success(msg);
     }
     if (failures.length) {
-      setError(`${failures.length} tamu gagal dihapus. ${failures[0].error}`);
+      const errMsg = `${failures.length} tamu gagal dihapus. ${failures[0].error}`;
+      setError(errMsg);
+      toast.error(errMsg);
     }
     setPendingDelete(null);
     setDeleting(false);
@@ -275,9 +281,13 @@ export default function Guests({ packageAccess }) {
       setGuests((current) => [...current, created]);
       setDraft({ nama: '', jumlah: '1', kategori: '', telepon: '' });
       setShowAddForm(false);
-      setNotice(`${nama} ditambahkan ke daftar tamu.`);
+      const okMsg = `${nama} berhasil ditambahkan ke daftar tamu.`;
+      setNotice(okMsg);
+      toast.success(okMsg);
     } catch (saveError) {
-      setError(saveError.message || 'Tamu gagal ditambahkan.');
+      const errMsg = saveError.message || 'Tamu gagal ditambahkan.';
+      setError(errMsg);
+      toast.error(errMsg);
     }
   };
 
@@ -346,10 +356,14 @@ export default function Guests({ packageAccess }) {
       const allIssues = [...rowIssues, ...failedBatches];
       setIssues(allIssues.slice(0, 8));
       setIssueCount(allIssues.length);
-      setNotice(`${imported} tamu berhasil diimpor${rowIssues.length ? `, ${rowIssues.length} baris dilewati` : ''}${failedBatches.length ? `, ${failedBatches.length} batch gagal` : ''}.`);
+      const msg = `${imported} tamu berhasil diimpor${rowIssues.length ? `, ${rowIssues.length} baris dilewati` : ''}${failedBatches.length ? `, ${failedBatches.length} batch gagal` : ''}.`;
+      setNotice(msg);
+      toast.success(msg);
       setRefreshKey((current) => current + 1);
     } catch (importError) {
-      setError(importError.message || 'File Excel gagal dibaca.');
+      const errMsg = importError.message || 'File Excel gagal dibaca.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setImporting(false);
     }

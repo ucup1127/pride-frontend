@@ -10,9 +10,32 @@ const DEMO_PAYMENT_OPTIONS = [
   { method: 'bank_transfer', provider: 'SeaBank', accountNumber: '0000000000', accountHolder: 'Luthfi Yusuf', isPlaceholder: true },
   { method: 'ewallet', provider: 'DANA', accountNumber: '081225367526', accountHolder: 'Luthfi Yusuf' },
 ];
+let packageAccessCache = { data: null, expiresAt: 0, pending: null };
+let adminSummaryCache = { data: null, expiresAt: 0, pending: null };
+let lastWarmUpAt = 0;
+
+export function invalidatePackageAccessCache() {
+  packageAccessCache = { data: null, expiresAt: 0, pending: null };
+}
+
+export function invalidateAdminSummaryCache() {
+  adminSummaryCache = { data: null, expiresAt: 0, pending: null };
+}
+
+export function warmUpServer() {
+  if (DEMO_MODE || typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - lastWarmUpAt < 45_000) return;
+  lastWarmUpAt = now;
+  fetch(`${API_BASE_URL}/health`, { method: 'GET' }).catch(() => {});
+}
+
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) =>
-  t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY);
+export const setToken = (t) => {
+  invalidatePackageAccessCache();
+  if (t) localStorage.setItem(TOKEN_KEY, t);
+  else localStorage.removeItem(TOKEN_KEY);
+};
 
 export const getAdminToken = () => {
   try {
@@ -22,6 +45,7 @@ export const getAdminToken = () => {
   }
 };
 export const setAdminToken = (t) => {
+  invalidateAdminSummaryCache();
   try {
     if (t) window.sessionStorage.setItem(ADMIN_TOKEN_KEY, t);
     else window.sessionStorage.removeItem(ADMIN_TOKEN_KEY);
@@ -69,7 +93,18 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
     throw new Error('Tidak dapat terhubung ke server Pride. Periksa koneksi internet atau konfigurasi server API.');
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.message || `HTTP ${res.status}`);
+  if (!res.ok) {
+    if (auth === 'admin' && (res.status === 401 || res.status === 403)) {
+      setAdminToken(null);
+      try {
+        window.sessionStorage.removeItem('pride_admin_session');
+        window.dispatchEvent(new CustomEvent('pride-admin-expired'));
+      } catch {
+        // Abaikan jika sessionStorage diblokir
+      }
+    }
+    throw new Error(json.message || `HTTP ${res.status}`);
+  }
   return json.data ?? json;
 }
 
@@ -331,7 +366,8 @@ const real = {
     ),
   detailTemplate: (id) => request(`/templates/${id}`),
 
-  listUndangan: () => request('/undangan', { auth: true }),
+  listUndangan: ({ summary = false } = {}) =>
+    request(`/undangan${summary ? '?summary=1' : ''}`, { auth: true }),
   getUndangan: (id) => request(`/undangan/${encodeURIComponent(id)}`, { auth: true }),
   getPublicUndangan: (slug) => request(`/undangan/public/${encodeURIComponent(slug)}`),
   createUndangan: (data) => request('/undangan', { method: 'POST', body: data, auth: true }),
@@ -359,18 +395,49 @@ const real = {
   },
   submitRsvp: (data) => request('/rsvp', { method: 'POST', body: data }),
   getPaymentOptions: () => request('/manual-payment/options'),
-  createManualOrder: (data) =>
-    request('/manual-payment/orders', { method: 'POST', body: data, auth: true }),
+  createManualOrder: async (data) => {
+    const res = await request('/manual-payment/orders', { method: 'POST', body: data, auth: true });
+    invalidatePackageAccessCache();
+    return res;
+  },
   getManualOrder: (id) => request(`/manual-payment/orders/${encodeURIComponent(id)}`, { auth: true }),
-  cancelManualOrder: (id) =>
-    request(`/manual-payment/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', auth: true }),
-  submitManualTransfer: (id, data) =>
-    request(`/manual-payment/orders/${encodeURIComponent(id)}/transfer`, {
+  cancelManualOrder: async (id) => {
+    const res = await request(`/manual-payment/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', auth: true });
+    invalidatePackageAccessCache();
+    return res;
+  },
+  submitManualTransfer: async (id, data) => {
+    const res = await request(`/manual-payment/orders/${encodeURIComponent(id)}/transfer`, {
       method: 'POST',
       body: data,
       auth: true,
-    }),
-  getPackageAccess: () => request('/manual-payment/access', { auth: true }),
+    });
+    invalidatePackageAccessCache();
+    return res;
+  },
+  getPackageAccess: ({ force = false } = {}) => {
+    if (!getToken()) {
+      return Promise.resolve({ active: false, package: null, invitationCount: 0, remainingInvitations: 0 });
+    }
+    const now = Date.now();
+    if (!force && packageAccessCache.data && now < packageAccessCache.expiresAt) {
+      return Promise.resolve(packageAccessCache.data);
+    }
+    if (!force && packageAccessCache.pending) {
+      return packageAccessCache.pending;
+    }
+    const req = request('/manual-payment/access', { auth: true })
+      .then((data) => {
+        packageAccessCache = { data, expiresAt: Date.now() + 15_000, pending: null };
+        return data;
+      })
+      .catch((error) => {
+        packageAccessCache.pending = null;
+        throw error;
+      });
+    packageAccessCache.pending = req;
+    return req;
+  },
   getAdminAuthConfig: () => request('/auth/admin/config'),
   adminLogin: (data) => request('/auth/admin/login', { method: 'POST', body: data }),
   getAdminSession: () => request('/auth/admin/session', { auth: 'admin' }),
@@ -380,7 +447,29 @@ const real = {
     request('/auth/admin/2fa/enable', { method: 'POST', body: { totpCode }, auth: 'admin' }),
   disableAdmin2FA: (data) =>
     request('/auth/admin/2fa/disable', { method: 'POST', body: data, auth: 'admin' }),
-  getAdminSummary: () => request('/manual-payment/admin/summary', { auth: 'admin' }),
+  getAdminSummary: ({ force = false } = {}) => {
+    if (!getAdminToken()) {
+      return Promise.reject(new Error('Sesi admin diperlukan.'));
+    }
+    const now = Date.now();
+    if (!force && adminSummaryCache.data && now < adminSummaryCache.expiresAt) {
+      return Promise.resolve(adminSummaryCache.data);
+    }
+    if (!force && adminSummaryCache.pending) {
+      return adminSummaryCache.pending;
+    }
+    const req = request('/manual-payment/admin/summary', { auth: 'admin' })
+      .then((data) => {
+        adminSummaryCache = { data, expiresAt: Date.now() + 15_000, pending: null };
+        return data;
+      })
+      .catch((error) => {
+        adminSummaryCache.pending = null;
+        throw error;
+      });
+    adminSummaryCache.pending = req;
+    return req;
+  },
   listAdminOrders: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
@@ -388,12 +477,21 @@ const real = {
     });
     return request(`/manual-payment/admin/orders?${query.toString()}`, { auth: 'admin' });
   },
-  approveAdminOrder: (id) =>
-    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: 'admin' }),
-  rejectAdminOrder: (id, data) =>
-    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/reject`, { method: 'POST', body: data, auth: 'admin' }),
-  refundAdminOrder: (id, data) =>
-    request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: data, auth: 'admin' }),
+  approveAdminOrder: async (id) => {
+    const res = await request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: 'admin' });
+    invalidateAdminSummaryCache();
+    return res;
+  },
+  rejectAdminOrder: async (id, data) => {
+    const res = await request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/reject`, { method: 'POST', body: data, auth: 'admin' });
+    invalidateAdminSummaryCache();
+    return res;
+  },
+  refundAdminOrder: async (id, data) => {
+    const res = await request(`/manual-payment/admin/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: data, auth: 'admin' });
+    invalidateAdminSummaryCache();
+    return res;
+  },
   listAdminUsers: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
@@ -405,8 +503,11 @@ const real = {
     request(`/manual-payment/admin/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', body: { role }, auth: 'admin' }),
   createAdminResetLink: (id) =>
     request(`/manual-payment/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', auth: 'admin' }),
-  assignAdminUserPackage: (id, plan) =>
-    request(`/manual-payment/admin/users/${encodeURIComponent(id)}/package`, { method: 'POST', body: { plan }, auth: 'admin' }),
+  assignAdminUserPackage: async (id, plan) => {
+    const res = await request(`/manual-payment/admin/users/${encodeURIComponent(id)}/package`, { method: 'POST', body: { plan }, auth: 'admin' });
+    invalidateAdminSummaryCache();
+    return res;
+  },
   listAdminInvitations: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
@@ -416,8 +517,11 @@ const real = {
   },
   getAdminPaymentSettings: () =>
     request('/manual-payment/admin/payment-settings', { auth: 'admin' }),
-  updateAdminPaymentSettings: (data) =>
-    request('/manual-payment/admin/payment-settings', { method: 'PUT', body: data, auth: 'admin' }),
+  updateAdminPaymentSettings: async (data) => {
+    const res = await request('/manual-payment/admin/payment-settings', { method: 'PUT', body: data, auth: 'admin' });
+    invalidateAdminSummaryCache();
+    return res;
+  },
   listAdminAuditLogs: (filters = {}) => {
     const query = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {

@@ -318,3 +318,168 @@ body{background:var(--cream);letter-spacing:.005em}
 .footer{background:#242720;color:#f7f2e8}
 .footer__inner{padding-top:30px;padding-bottom:30px;gap:20px}
 @media(max-width:640px){.navbar__inner{min-height:70px}.hero{padding-top:48px}.hero__title{font-size:clamp(42px,12vw,60px)}.hero__visual{flex-basis:100%}.phone{width:260px;height:520px}.section{padding:62px 0}.template-card__actions{flex-direction:column}.template-card__actions .btn{width:100%}}
+
+/* Toast Notifications & Confirmation Dialogs */
+.pride-toast-stack {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 28px));
+  pointer-events: none;
+}
+
+.pride-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid #d7e3d4;
+  background: #ffffff;
+  color: #15171c;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: pride-toast-in 0.22s ease-out both;
+}
+
+.pride-toast--success {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.pride-toast--error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.pride-toast--info {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.pride-toast__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: currentColor;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pride-toast--success .pride-toast__icon { background: #16a34a; }
+.pride-toast--error .pride-toast__icon { background: #dc2626; }
+.pride-toast--info .pride-toast__icon { background: #2563eb; }
+
+.pride-toast__text {
+  flex: 1;
+  font-weight: 500;
+}
+
+.pride-toast__close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.65;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.pride-toast__close:hover { opacity: 1; }
+
+@keyframes pride-toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pride-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.pride-modal-dialog {
+  width: min(420px, 100%);
+  padding: 26px;
+  border: 1px solid #e5e7eb;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #15171c;
+  box-shadow: 0 26px 60px rgba(15, 23, 42, 0.22);
+}
+
+.pride-modal-eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #98764a;
+  text-transform: uppercase;
+}
+
+.pride-modal-dialog h2 {
+  margin: 8px 0 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.pride-modal-dialog p {
+  margin: 10px 0 0;
+  color: #4b5563;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.pride-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.pride-modal-btn {
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: opacity 0.18s ease, background 0.18s ease;
+}
+
+.pride-modal-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.pride-modal-btn--cancel { background: #f3f4f6; color: #1f2937; border-color: #e5e7eb; }
+.pride-modal-btn--cancel:hover:not(:disabled) { background: #e5e7eb; }
+.pride-modal-btn--primary { background: #15171c; color: #ffffff; }
+.pride-modal-btn--primary:hover:not(:disabled) { background: #2c303a; }
+.pride-modal-btn--danger { background: #dc2626; color: #ffffff; }
+.pride-modal-btn--danger:hover:not(:disabled) { background: #b91c1c; }
+
+@media (max-width: 600px) {
+  .pride-toast-stack {
+    top: 12px;
+    right: 14px;
+    left: 14px;
+    width: auto;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, Link, useNavigate } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import Layout from '../components/Layout';
+import { useToast } from '../components/Feedback';
 import { findTemplate } from '../data/templates';
 import { MUSIC_TRACKS, getDefaultMusic, resolveMusicTrack } from '../data/music';
 import { useAuth } from '../auth';
@@ -34,8 +35,8 @@ function initialForm(template) {
 
 export default function EditorTemplate({ packageAccess }) {
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { requestSignOut } = useAuth();
+  const toast = useToast();
   const initialTemplate = findTemplate(params.get('template')) || findTemplate('aurelia');
   const requestedId = params.get('id') || '';
 
@@ -213,9 +214,12 @@ export default function EditorTemplate({ packageAccess }) {
       next.set('template', template.id);
       setParams(next, { replace: true });
       setNotice('Pengaturan undangan berhasil disimpan ke akun Anda.');
+      toast.success('Draf undangan berhasil disimpan.');
       return savedItem;
     } catch (saveError) {
-      setError(saveError.message || 'Undangan gagal disimpan.');
+      const msg = saveError.message || 'Undangan gagal disimpan.';
+      setError(msg);
+      toast.error(msg);
       return null;
     } finally {
       setSaving(false);
@@ -233,8 +237,11 @@ export default function EditorTemplate({ packageAccess }) {
       setStatus(published.status || 'published');
       setSlug(published.slug || savedItem.slug || '');
       setNotice('Undangan berhasil dipublikasikan dan siap dibagikan ke tamu!');
+      toast.success('Undangan berhasil dipublikasikan dan siap dibagikan!');
     } catch (pubError) {
-      setError(pubError.message || 'Undangan gagal dipublikasikan.');
+      const msg = pubError.message || 'Undangan gagal dipublikasikan.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPublishing(false);
     }
@@ -271,10 +278,7 @@ export default function EditorTemplate({ packageAccess }) {
             <button
               type="button"
               className="btn btn--sm"
-              onClick={() => {
-                signOut();
-                navigate('/');
-              }}
+              onClick={requestSignOut}
             >
               Keluar
             </button>

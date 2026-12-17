@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
 import Logo from './Logo';
 
@@ -11,25 +11,8 @@ const MENU = [
 ];
 
 export default function DashboardShell({ activeMenu, children, planName = 'Paket aktif' }) {
-  const { signOut } = useAuth();
-  const navigate = useNavigate();
+  const { requestSignOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
-  const cancelLogoutRef = useRef(null);
-  useEffect(() => {
-    if (!confirmLogout) return undefined;
-    cancelLogoutRef.current?.focus();
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setConfirmLogout(false);
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [confirmLogout]);
-
-  const logOut = () => {
-    signOut();
-    navigate('/');
-  };
 
   return (
     <div className="dash">
@@ -80,7 +63,14 @@ export default function DashboardShell({ activeMenu, children, planName = 'Paket
                 Lihat paket <span aria-hidden="true">↗</span>
               </Link>
             </div>
-            <button type="button" className="dash__logout" onClick={() => setConfirmLogout(true)}>
+            <button
+              type="button"
+              className="dash__logout"
+              onClick={() => {
+                setMenuOpen(false);
+                requestSignOut();
+              }}
+            >
               Keluar
             </button>
           </div>
@@ -88,42 +78,6 @@ export default function DashboardShell({ activeMenu, children, planName = 'Paket
       </aside>
 
       <main className="dash__main">{children}</main>
-
-      {confirmLogout && (
-        <div
-          className="dash__confirm-overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setConfirmLogout(false);
-          }}
-        >
-          <section
-            className="dash__confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="logout-confirm-title"
-            aria-describedby="logout-confirm-description"
-          >
-            <div className="eyebrow">KONFIRMASI</div>
-            <h2 id="logout-confirm-title" className="display">Yakin ingin keluar?</h2>
-            <p id="logout-confirm-description">
-              Sesi kamu akan diakhiri dan kamu akan kembali ke halaman utama.
-            </p>
-            <div className="dash__confirm-actions">
-              <button
-                ref={cancelLogoutRef}
-                type="button"
-                className="btn"
-                onClick={() => setConfirmLogout(false)}
-              >
-                Batal
-              </button>
-              <button type="button" className="btn btn--danger" onClick={logOut}>
-                Ya, keluar
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
     </div>
   );
 }

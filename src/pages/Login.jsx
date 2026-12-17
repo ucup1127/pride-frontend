@@ -5,7 +5,7 @@ import Layout from '../components/Layout';
 import { useAuth } from '../auth';
 import { DEMO_MODE, GOOGLE_CLIENT_ID } from '../config';
 import { getPackage } from '../data/packages';
-import { googleLogin, login, register } from '../services/api';
+import { getPackageAccess, googleLogin, login, register, warmUpServer } from '../services/api';
 
 let googleScriptPromise;
 
@@ -54,6 +54,10 @@ export default function Login() {
   const googleLoginEnabled = !DEMO_MODE && Boolean(GOOGLE_CLIENT_ID);
 
   useEffect(() => {
+    warmUpServer();
+  }, []);
+
+  useEffect(() => {
     if (session) navigate(destination, { replace: true });
   }, [session, destination, navigate]);
 
@@ -73,6 +77,7 @@ export default function Login() {
         const result = await googleLogin(credential);
         if (!active) return;
         signIn(result);
+        void getPackageAccess({ force: true }).catch(() => {});
         navigate(destination, { replace: true });
       } catch (loginError) {
         if (active) setError(loginError.message || 'Login dengan Google gagal.');
@@ -118,6 +123,7 @@ export default function Login() {
         ? await register({ name: name.trim(), email: email.trim(), password })
         : await login({ email: email.trim(), password });
       signIn(result);
+      void getPackageAccess({ force: true }).catch(() => {});
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message);

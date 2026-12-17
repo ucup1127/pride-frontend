@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatWhatsappHref } from '../components/AdminNav';
 import AdminShell from '../components/AdminShell';
+import { ConfirmDialog, useToast } from '../components/Feedback';
 import { formatPackagePrice, getPackage } from '../data/packages';
 import {
   approveAdminOrder,
@@ -38,6 +39,7 @@ const SUMMARY_CARDS = [
 ];
 
 export default function AdminPayments() {
+  const toast = useToast();
   const [summary, setSummary] = useState(null);
   const [orders, setOrders] = useState([]);
   const [forms, setForms] = useState({});
@@ -49,12 +51,13 @@ export default function AdminPayments() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [pendingApproveOrder, setPendingApproveOrder] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadSummary = useCallback(async () => {
+  const loadSummary = useCallback(async ({ force = false } = {}) => {
     try {
-      setSummary(await getAdminSummary());
+      setSummary(await getAdminSummary({ force }));
     } catch {
       // Error ringkasan ditangani di loadOrders
     }
@@ -84,8 +87,8 @@ export default function AdminPayments() {
     loadOrders();
   }, [loadOrders, loadSummary]);
 
-  const reload = async () => {
-    await Promise.all([loadSummary(), loadOrders()]);
+  const reload = async ({ forceSummary = true } = {}) => {
+    await Promise.all([loadSummary({ force: forceSummary }), loadOrders()]);
   };
 
   const updateForm = (orderId, field, value) => {
@@ -95,16 +98,23 @@ export default function AdminPayments() {
     }));
   };
 
-  const approve = async (order) => {
+  const confirmApprove = async () => {
+    if (!pendingApproveOrder) return;
+    const order = pendingApproveOrder;
     setBusyId(order.id);
     setError('');
     setNotice('');
     try {
       await approveAdminOrder(order.id);
-      setNotice(`Pesanan ${order.id} disetujui dan paket aktif.`);
-      await reload();
+      const okMsg = `Pesanan ${order.id} disetujui dan paket ${getPackage(order.plan)?.name || order.plan} aktif untuk ${order.user?.name || order.user?.email || 'pelanggan'}.`;
+      setNotice(okMsg);
+      toast.success(okMsg);
+      setPendingApproveOrder(null);
+      await reload({ forceSummary: true });
     } catch (actionError) {
-      setError(actionError.message || 'Pesanan gagal disetujui.');
+      const errMsg = actionError.message || 'Pesanan gagal disetujui.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -113,7 +123,9 @@ export default function AdminPayments() {
   const reject = async (order) => {
     const note = (rejectNotes[order.id] || '').trim();
     if (note.length < 3) {
-      setError('Tuliskan alasan penolakan minimal 3 karakter.');
+      const errMsg = 'Tuliskan alasan penolakan minimal 3 karakter.';
+      setError(errMsg);
+      toast.error(errMsg);
       return;
     }
     setBusyId(order.id);
@@ -121,10 +133,14 @@ export default function AdminPayments() {
     setNotice('');
     try {
       await rejectAdminOrder(order.id, { note });
-      setNotice(`Pesanan ${order.id} ditolak dengan catatan untuk pelanggan.`);
-      await reload();
+      const okMsg = `Pesanan ${order.id} ditolak dengan catatan untuk pelanggan.`;
+      setNotice(okMsg);
+      toast.info(okMsg);
+      await reload({ forceSummary: true });
     } catch (actionError) {
-      setError(actionError.message || 'Pesanan gagal ditolak.');
+      const errMsg = actionError.message || 'Pesanan gagal ditolak.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -141,10 +157,14 @@ export default function AdminPayments() {
         adminFee: Number(form.adminFee || 0),
         note: (form.note || '').trim(),
       });
-      setNotice(`Refund pesanan ${order.id} berhasil dicatat.`);
-      await reload();
+      const okMsg = `Refund pesanan ${order.id} berhasil dicatat.`;
+      setNotice(okMsg);
+      toast.success(okMsg);
+      await reload({ forceSummary: true });
     } catch (actionError) {
-      setError(actionError.message || 'Refund gagal dicatat.');
+      const errMsg = actionError.message || 'Refund gagal dicatat.';
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setBusyId('');
     }
@@ -163,7 +183,7 @@ export default function AdminPayments() {
   return (
     <AdminShell
       pendingReviews={summary?.pendingReviews || 0}
-      onRefresh={reload}
+      onRefresh={() => reload({ forceSummary: true })}
       refreshing={loading}
     >
       <div className="adm-greeting">
@@ -296,7 +316,7 @@ export default function AdminPayments() {
                       className="adm-btn-coral"
                       type="button"
                       disabled={busyId === order.id}
-                      onClick={() => approve(order)}
+                      onClick={() => setPendingApproveOrder(order)}
                     >
                       {busyId === order.id ? 'Memproses…' : 'Setujui & Aktifkan Paket'}
                     </button>
@@ -394,6 +414,21 @@ export default function AdminPayments() {
           </div>
         </footer>
       </section>
+      <ConfirmDialog
+        open={Boolean(pendingApproveOrder)}
+        eyebrow="VERIFIKASI PEMBAYARAN"
+        title="Setujui & aktifkan paket pelanggan?"
+        description={
+          pendingApproveOrder
+            ? `Konfirmasi pembayaran sebesar ${formatPackagePrice(pendingApproveOrder.transferAmount ?? pendingApproveOrder.amount)} dan aktifkan paket ${getPackage(pendingApproveOrder.plan)?.name || pendingApproveOrder.plan} untuk ${pendingApproveOrder.user?.name || pendingApproveOrder.user?.email || 'pelanggan'}?`
+            : ''
+        }
+        confirmLabel="Ya, verifikasi & aktifkan"
+        cancelLabel="Batal"
+        busy={Boolean(busyId)}
+        onCancel={() => setPendingApproveOrder(null)}
+        onConfirm={confirmApprove}
+      />
     </AdminShell>
   );
 }

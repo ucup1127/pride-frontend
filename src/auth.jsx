@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ConfirmDialog, useToast } from './components/Feedback';
 import {
   adminLogout,
   getAdminSession,
@@ -51,13 +52,34 @@ function writeAdminSession(adminSession) {
 }
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
+  const toast = useToast();
   const [session, setSession] = useState(readSession);
   const [adminSession, setAdminSession] = useState(readAdminSession);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+
+  const signOut = useCallback(() => {
+    setToken(null);
+    writeSession(null);
+    setSession(null);
+  }, []);
+
+  const requestSignOut = useCallback(() => {
+    setLogoutModalOpen(true);
+  }, []);
+
+  const confirmSignOut = useCallback(() => {
+    setLogoutModalOpen(false);
+    signOut();
+    toast.info('Kamu telah keluar dari akun Pride.');
+    navigate('/', { replace: true });
+  }, [navigate, signOut, toast]);
 
   const signInAdmin = useCallback((next) => {
     if (next?.token) setAdminToken(next.token);
-    writeAdminSession(next);
-    setAdminSession(next);
+    const stamped = next ? { ...next, verifiedAt: Date.now() } : next;
+    writeAdminSession(stamped);
+    setAdminSession(stamped);
   }, []);
 
   const signOutAdmin = useCallback(async ({ revokeServer = true } = {}) => {
@@ -82,6 +104,16 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
+  useEffect(() => {
+    const onAdminExpired = () => {
+      setAdminToken(null);
+      writeAdminSession(null);
+      setAdminSession(null);
+    };
+    window.addEventListener('pride-admin-expired', onAdminExpired);
+    return () => window.removeEventListener('pride-admin-expired', onAdminExpired);
+  }, []);
+
   const value = useMemo(
     () => ({
       session,
@@ -90,20 +122,32 @@ export function AuthProvider({ children }) {
         writeSession(next);
         setSession(next);
       },
-      signOut() {
-        setToken(null);
-        writeSession(null);
-        setSession(null);
-      },
+      signOut,
+      requestSignOut,
       adminSession,
       signInAdmin,
       signOutAdmin,
       updateAdminUser,
     }),
-    [session, adminSession, signInAdmin, signOutAdmin, updateAdminUser],
+    [session, signOut, requestSignOut, adminSession, signInAdmin, signOutAdmin, updateAdminUser],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <ConfirmDialog
+        open={logoutModalOpen}
+        eyebrow="KONFIRMASI KELUAR"
+        title="Yakin ingin keluar?"
+        description="Sesi akun Pride kamu akan diakhiri dan kamu akan kembali ke halaman utama."
+        confirmLabel="Ya, keluar"
+        cancelLabel="Batal"
+        danger
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={confirmSignOut}
+      />
+    </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthContext);
@@ -122,9 +166,20 @@ export function RequireAdmin({ children }) {
   const { adminSession, signOutAdmin, updateAdminUser } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [verified, setVerified] = useState(false);
 
   const hasToken = Boolean(getAdminToken()) && adminSession?.user?.role === 'admin';
+  const recentlyVerified = Boolean(
+    hasToken && adminSession?.verifiedAt && Date.now() - adminSession.verifiedAt < 60_000,
+  );
+  const [verified, setVerified] = useState(recentlyVerified);
+
+  const redirectToLogin = useCallback(
+    (expired = false) => {
+      setVerified(false);
+      navigate(expired ? '/admin/login?expired=1' : '/admin/login', { replace: true });
+    },
+    [navigate],
+  );
 
   useEffect(() => {
     if (!hasToken) {
@@ -142,15 +197,36 @@ export function RequireAdmin({ children }) {
       .catch(() => {
         if (!active) return;
         signOutAdmin({ revokeServer: false });
-        setVerified(false);
-        navigate('/admin/login', {
-          replace: true,
-          state: { from: `${location.pathname}${location.search}` },
-        });
+        redirectToLogin(true);
       });
 
     return () => { active = false; };
-  }, [hasToken, location.pathname, location.search, navigate, signOutAdmin, updateAdminUser]);
+  }, [hasToken, location.pathname, location.search, redirectToLogin, signOutAdmin, updateAdminUser]);
+
+  // Cegah akses halaman admin via tombol Back browser / bfcache saat sudah logout atau sesi habis
+  useEffect(() => {
+    const enforceAuthOnReturn = () => {
+      const tokenPresent = Boolean(getAdminToken());
+      if (!tokenPresent) {
+        redirectToLogin(false);
+      }
+    };
+    const onExpired = () => {
+      redirectToLogin(true);
+    };
+
+    window.addEventListener('pageshow', enforceAuthOnReturn);
+    window.addEventListener('popstate', enforceAuthOnReturn);
+    window.addEventListener('focus', enforceAuthOnReturn);
+    window.addEventListener('pride-admin-expired', onExpired);
+
+    return () => {
+      window.removeEventListener('pageshow', enforceAuthOnReturn);
+      window.removeEventListener('popstate', enforceAuthOnReturn);
+      window.removeEventListener('focus', enforceAuthOnReturn);
+      window.removeEventListener('pride-admin-expired', onExpired);
+    };
+  }, [redirectToLogin]);
 
   // Auto-logout saat admin tidak aktif selama 30 menit
   useEffect(() => {
@@ -175,8 +251,7 @@ export function RequireAdmin({ children }) {
   }, [verified, navigate, signOutAdmin]);
 
   if (!hasToken) {
-    const from = `${location.pathname}${location.search}`;
-    return <Navigate to="/admin/login" replace state={{ from }} />;
+    return <Navigate to="/admin/login" replace />;
   }
 
   if (!verified) {

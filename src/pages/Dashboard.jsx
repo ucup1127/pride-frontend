@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import Button from '../components/Button';
 import DashboardShell from '../components/DashboardShell';
+import { useToast } from '../components/Feedback';
 import { TemplateCover } from '../components/TemplateCard';
 import { findTemplate } from '../data/templates';
 import { useAuth } from '../auth';
 import { changePassword, listGuests, listUndangan, listWishes } from '../services/api';
 
 export default function Dashboard({ packageAccess }) {
-  const { session, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { session, requestSignOut } = useAuth();
+  const toast = useToast();
   const [invitation, setInvitation] = useState(null);
   const [guests, setGuests] = useState([]);
   const [wishes, setWishes] = useState([]);
@@ -30,7 +31,7 @@ export default function Dashboard({ packageAccess }) {
     let active = true;
     async function loadDashboard() {
       try {
-        const invitations = await listUndangan();
+        const invitations = await listUndangan({ summary: true });
         const currentInvitation = invitations[0] || null;
         if (!active) return;
         setInvitation(currentInvitation);
@@ -91,8 +92,11 @@ export default function Dashboard({ packageAccess }) {
       });
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPwNotice('Kata sandi akun berhasil diperbarui.');
+      toast.success('Kata sandi akun berhasil diperbarui.');
     } catch (err) {
-      setPwError(err.message || 'Gagal mengganti kata sandi.');
+      const msg = err.message || 'Gagal mengganti kata sandi.';
+      setPwError(msg);
+      toast.error(msg);
     } finally {
       setPwBusy(false);
     }
@@ -113,10 +117,7 @@ export default function Dashboard({ packageAccess }) {
           <button
             type="button"
             className="btn btn--sm"
-            onClick={() => {
-              signOut();
-              navigate('/');
-            }}
+            onClick={requestSignOut}
           >
             Keluar
           </button>
