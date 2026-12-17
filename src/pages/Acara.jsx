@@ -35,7 +35,7 @@ export default function Acara() {
         </p>
       </section>
 
-      <section style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 80px' }}>
+      <section className="container acara-cards-section">
         <div
           style={{
             display: 'grid',
