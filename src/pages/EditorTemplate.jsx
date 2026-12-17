@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { findTemplate } from '../data/templates';
+import { MUSIC_TRACKS, getDefaultMusic, resolveMusicTrack } from '../data/music';
+import { useAuth } from '../auth';
 import {
   createUndangan,
   listUndangan,
@@ -9,19 +11,6 @@ import {
   updateUndangan,
 } from '../services/api';
 import { readAndCompressImage } from '../utils/image';
-
-// Contoh musik latar untuk preview. Untuk produksi, ganti URL dengan file audio
-// yang telah dilisensikan/dimiliki Pride Studio dan disimpan di /public/music.
-const MUSIC = [
-  { id: 'piano-1', name: 'Piano Romantis', mood: 'Lembut · Instrumental', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-  { id: 'classic-2', name: 'Classic Moments', mood: 'Klasik · Elegan', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-  { id: 'warm-3', name: 'Warm Memories', mood: 'Hangat · Akustik', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' },
-  { id: 'celebrate-4', name: 'A Little Celebration', mood: 'Ceria · Modern', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' },
-  { id: 'dream-5', name: 'Dreamy Evening', mood: 'Dreamy · Tenang', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3' },
-  { id: 'serene-6', name: 'Serene Garden', mood: 'Natural · Santai', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3' },
-  { id: 'modern-7', name: 'Modern Love', mood: 'Modern · Instrumental', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3' },
-  { id: 'golden-8', name: 'Golden Hour', mood: 'Hangat · Cinematic', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3' },
-];
 
 function initialForm(template) {
   return {
@@ -45,6 +34,8 @@ function initialForm(template) {
 
 export default function EditorTemplate({ packageAccess }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
   const initialTemplate = findTemplate(params.get('template')) || findTemplate('aurelia');
   const requestedId = params.get('id') || '';
 
@@ -58,7 +49,7 @@ export default function EditorTemplate({ packageAccess }) {
   const [form, setForm] = useState(() => initialForm(initialTemplate));
   const [photos, setPhotos] = useState({ cover: '', bride: '', groom: '', gallery: [] });
   const [color, setColor] = useState(initialTemplate.bg);
-  const [musicId, setMusicId] = useState(MUSIC[0].id);
+  const [musicId, setMusicId] = useState(() => getDefaultMusic(initialTemplate).id);
   const [musicEnabled, setMusicEnabled] = useState(true);
 
   const [loading, setLoading] = useState(true);
@@ -68,7 +59,8 @@ export default function EditorTemplate({ packageAccess }) {
   const [error, setError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const music = MUSIC.find((item) => item.id === musicId) || MUSIC[0];
+  const recommendedMusic = getDefaultMusic(template);
+  const music = resolveMusicTrack({ musicId, template });
 
   useEffect(() => {
     let active = true;
@@ -115,7 +107,7 @@ export default function EditorTemplate({ packageAccess }) {
             gallery: Array.isArray(data.photos?.gallery) ? data.photos.gallery : [],
           });
           setColor(data.color || tpl.bg);
-          setMusicId(data.musicId || MUSIC[0].id);
+          setMusicId(data.musicId || getDefaultMusic(tpl).id);
           setMusicEnabled(data.musicEnabled !== false);
         }
       } catch (loadError) {
@@ -270,8 +262,23 @@ export default function EditorTemplate({ packageAccess }) {
           Template {template.name} · Paket {plan} · Status: <strong>{status === 'published' ? 'Terbit (Publik)' : 'Draft'}</strong>.
         </p>
         <div className="editor-top-actions">
-          <Link className="text-link" to="/katalog">← Kembali ke semua template</Link>
-          <span className="editor-step-pill">01 Detail <i>—</i> 02 Musik <i>—</i> 03 Publikasi</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+            <Link className="text-link" to="/dashboard">← Dashboard</Link>
+            <Link className="text-link" to="/katalog">Semua template</Link>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <span className="editor-step-pill">01 Detail <i>—</i> 02 Musik <i>—</i> 03 Publikasi</span>
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => {
+                signOut();
+                navigate('/');
+              }}
+            >
+              Keluar
+            </button>
+          </div>
         </div>
       </section>
 
@@ -443,7 +450,7 @@ export default function EditorTemplate({ packageAccess }) {
               <input type="checkbox" checked={musicEnabled} onChange={(e) => setMusicEnabled(e.target.checked)} />
             </label>
             <div className="music-list">
-              {MUSIC.map((item, index) => (
+              {MUSIC_TRACKS.map((item, index) => (
                 <button
                   type="button"
                   key={item.id}
@@ -451,7 +458,13 @@ export default function EditorTemplate({ packageAccess }) {
                   onClick={() => { setMusicId(item.id); setMusicEnabled(true); }}
                 >
                   <span className="music-track__number">{musicId === item.id ? '♫' : String(index + 1).padStart(2, '0')}</span>
-                  <span className="music-track__text"><strong>{item.name}</strong><small>{item.mood}</small></span>
+                  <span className="music-track__text">
+                    <strong>
+                      {item.name}
+                      {recommendedMusic.id === item.id ? ' · Cocok untuk tema' : ''}
+                    </strong>
+                    <small>{item.mood}</small>
+                  </span>
                   <span className="music-track__choose">{musicId === item.id ? 'Dipilih' : 'Pilih'}</span>
                 </button>
               ))}
@@ -508,7 +521,7 @@ export default function EditorTemplate({ packageAccess }) {
             <span>Mobile view</span>
           </div>
           <div
-            className="template-cover editor-cover editor-cover--polished"
+            className={`template-cover template-cover--${template.design || 'editorial'} editor-cover editor-cover--polished`}
             style={{ background: `linear-gradient(145deg, ${color}, ${color}dd)`, color: template.fg }}
           >
             <span className="cover-ornament cover-ornament--top">✳</span>

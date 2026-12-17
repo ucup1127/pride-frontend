@@ -642,6 +642,36 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.10);
 }
 
+.plan-card.plan-card--featured {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--cream);
+  box-shadow: 0 22px 48px rgba(27, 26, 23, 0.18);
+}
+
+.plan-card.plan-card--featured .plan-card__name {
+  color: var(--gold-deco);
+}
+
+.plan-card.plan-card--featured .plan-card__price {
+  color: var(--cream);
+}
+
+.plan-card.plan-card--featured li {
+  color: rgba(251, 248, 242, 0.86);
+}
+
+.plan-card.plan-card--featured .btn--light {
+  background: var(--cream);
+  border-color: var(--cream);
+  color: var(--ink);
+}
+
+.plan-card.plan-card--featured .btn--light:hover {
+  background: var(--cream-2);
+  color: var(--ink);
+}
+
 .plan-card--popular {
   border-color: #B8935A;
 }

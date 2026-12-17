@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import DashboardShell from '../components/DashboardShell';
 import { TemplateCover } from '../components/TemplateCard';
@@ -8,7 +8,8 @@ import { useAuth } from '../auth';
 import { changePassword, listGuests, listUndangan, listWishes } from '../services/api';
 
 export default function Dashboard({ packageAccess }) {
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
+  const navigate = useNavigate();
   const [invitation, setInvitation] = useState(null);
   const [guests, setGuests] = useState([]);
   const [wishes, setWishes] = useState([]);
@@ -105,9 +106,21 @@ export default function Dashboard({ packageAccess }) {
           <h1 className="display">Halo, {accountName}.</h1>
           <p>Kelola undangan, tamu, dan ucapan dalam satu tempat.</p>
         </div>
-        <Button to="/katalog" variant="primary">
-          Buat undangan <span aria-hidden="true">→</span>
-        </Button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <Button to="/katalog" variant="primary">
+            Buat undangan <span aria-hidden="true">→</span>
+          </Button>
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => {
+              signOut();
+              navigate('/');
+            }}
+          >
+            Keluar
+          </button>
+        </div>
       </header>
 
       {error && <div className="dash__message dash__message--error" role="alert">{error}</div>}

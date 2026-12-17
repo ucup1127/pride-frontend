@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { findTemplate } from '../data/templates';
+import { getDesignProfile, getInvitationCopy } from '../data/invitationThemes';
+import { resolveMusicTrack } from '../data/music';
 import {
   getGuestBySlug,
   listWishes,
   submitGuestRsvpBySlug,
   submitRsvp,
 } from '../services/api';
-
-const FALLBACK_MUSIC_URL = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
 function useCountdown(target) {
   const [now, setNow] = useState(() => Date.now());
@@ -54,6 +54,49 @@ const Placeholder = ({ children, className = '', src }) => (
     {children}
   </div>
 );
+
+function OrnamentSvg({ type, className = 'inv-ornament' }) {
+  if (type === 'leaf') {
+    return (
+      <svg className={className} width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <path d="M12 36C12 22 22 12 36 12C36 26 26 36 12 36Z" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M12 36C20 28 28 20 36 12" stroke="currentColor" strokeWidth="1.2" />
+        <path d="M22 26C19 20 14 16 10 15" stroke="currentColor" strokeWidth="1.1" />
+      </svg>
+    );
+  }
+  if (type === 'arch') {
+    return (
+      <svg className={className} width="46" height="32" viewBox="0 0 48 34" fill="none" aria-hidden="true">
+        <path d="M8 32V18C8 9.16 15.16 2 24 2C32.84 2 40 9.16 40 18V32" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M14 32V19C14 13.48 18.48 9 24 9C29.52 9 34 13.48 34 19V32" stroke="currentColor" strokeWidth="1.1" opacity="0.65" />
+      </svg>
+    );
+  }
+  if (type === 'crest') {
+    return (
+      <svg className={className} width="52" height="28" viewBox="0 0 56 30" fill="none" aria-hidden="true">
+        <path d="M6 15H20L28 5L36 15H50" stroke="currentColor" strokeWidth="1.3" />
+        <circle cx="28" cy="17" r="4" stroke="currentColor" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (type === 'diamond') {
+    return (
+      <svg className={className} width="42" height="22" viewBox="0 0 44 22" fill="none" aria-hidden="true">
+        <path d="M2 11H16L22 3L28 11L22 19L16 11M28 11H42" stroke="currentColor" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (type === 'petal') {
+    return (
+      <svg className={className} width="44" height="24" viewBox="0 0 46 24" fill="none" aria-hidden="true">
+        <path d="M23 20C23 20 12 13 12 7.5C12 4.5 14.5 2.5 17.2 2.5C19.5 2.5 21.6 3.9 23 6C24.4 3.9 26.5 2.5 28.8 2.5C31.5 2.5 34 4.5 34 7.5C34 13 23 20 23 20Z" stroke="currentColor" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  return null;
+}
 
 export default function Undangan() {
   const { slug } = useParams();
@@ -141,7 +184,9 @@ export default function Undangan() {
   const galleryPhotos = draft.photos?.gallery || [];
 
   const audioRef = useRef(null);
+  const invRootRef = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [wishes, setWishes] = useState([]);
@@ -154,7 +199,47 @@ export default function Undangan() {
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
+  useEffect(() => {
+    const root = invRootRef.current;
+    if (!root) return undefined;
+    const targets = Array.from(root.querySelectorAll('.inv-reveal'));
+    if (!targets.length) return undefined;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => el.classList.add('is-visible'));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -32px 0px' },
+    );
+
+    targets.forEach((el) => observer.observe(el));
+
+    // Pengaman jika browser/viewport tidak memicu observer pada posisi scroll awal
+    const fallbackTimer = setTimeout(() => {
+      targets.forEach((el) => el.classList.add('is-visible'));
+    }, 900);
+
+    return () => {
+      observer.disconnect();
+      clearTimeout(fallbackTimer);
+    };
+  }, [invitation?.id, template.id]);
+
   const handleOpenInvitation = () => {
+    setOpened(true);
+    if (invRootRef.current) {
+      invRootRef.current.querySelectorAll('.inv-reveal').forEach((el) => el.classList.add('is-visible'));
+    }
     if (draft.musicEnabled !== false && audioRef.current) {
       audioRef.current.play().then(() => setPlaying(true)).catch(() => {});
     }
@@ -260,11 +345,58 @@ export default function Undangan() {
   }
 
   const design = template.design || 'editorial';
+  const profile = getDesignProfile(design);
+  const copy = getInvitationCopy(template);
   const themeBg = draft.color || template.bg;
   const hasBankGift = Boolean(draft.bankAccount && draft.bankName);
+  const hasSecondPerson = Boolean(second || draft.groomName);
+  const resolvedMusic = resolveMusicTrack({
+    musicId: draft.musicId,
+    musicUrl: draft.musicUrl,
+    template,
+  });
+
+  const coverHeadline = (
+    <>
+      <span className="inv-seal-badge">{profile.badge}</span>
+      <div className="inv-eyebrow">{template.event}</div>
+      <div className="inv-names">
+        {first}
+        {second && (
+          <>
+            <br />
+            <em>&amp;</em>
+            <br />
+            {second}
+          </>
+        )}
+      </div>
+      <div className="inv-date">{draft.date || template.date}</div>
+      <div className="inv-to">
+        <span>Kepada Yth. Bapak/Ibu/Saudara/i</span>
+        <strong>{guestName}</strong>
+      </div>
+      <a href="#acara" className="inv-open" onClick={handleOpenInvitation}>
+        {opened ? 'LIHAT ACARA ↓' : 'BUKA UNDANGAN'}
+      </a>
+    </>
+  );
+
+  const galleryItems = galleryPhotos.length > 0 ? (
+    galleryPhotos.map((src, i) => (
+      <div key={i} style={{ overflow: 'hidden', borderRadius: '12px' }}>
+        <img src={src} alt={`Galeri ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      </div>
+    ))
+  ) : (
+    <>
+      <div style={{ backgroundImage: `url(${coverPhoto})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+      <div style={{ backgroundImage: `url(${template.img})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+    </>
+  );
 
   return (
-    <div className="inv-stage">
+    <div className={`inv-stage inv-stage--${design}`}>
       <Link to={slug ? '/' : `/editor?template=${template.id}`} className="inv-back">
         {slug ? '← Pride Digital Invitation' : '← Kembali ke Editor'}
       </Link>
@@ -273,12 +405,19 @@ export default function Undangan() {
         <>
           <audio
             ref={audioRef}
+            key={resolvedMusic.url}
             loop
-            src={draft.musicUrl || FALLBACK_MUSIC_URL}
+            preload="metadata"
+            src={resolvedMusic.url}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => setPlaying(false)}
           />
           <button
             type="button"
             onClick={toggleMusic}
+            title={`Putar musik: ${resolvedMusic.name}`}
+            aria-label={playing ? `Jeda musik ${resolvedMusic.name}` : `Putar musik ${resolvedMusic.name}`}
             style={{
               position: 'fixed',
               bottom: '20px',
@@ -298,7 +437,7 @@ export default function Undangan() {
         </>
       )}
 
-      <div className={`inv inv--${design}`}>
+      <div ref={invRootRef} className={`inv inv--${design}${opened ? ' inv--opened' : ''}`}>
         <section
           className={`inv-cover inv-cover--${design}`}
           style={{
@@ -310,54 +449,117 @@ export default function Undangan() {
             color: '#ffffff',
           }}
         >
-          <div className="inv-eyebrow" style={{ color: '#f8fafc' }}>{template.event}</div>
-          <Placeholder className="inv-photo--cover" src={coverPhoto} />
-          <div className="inv-names">
-            {first}
-            {second && (
-              <>
-                <br />
-                <em>&amp;</em>
-                <br />
-                {second}
-              </>
-            )}
-          </div>
-          <div className="inv-date">{draft.date || template.date}</div>
-          <div className="inv-to">
-            <span>Kepada Yth. Bapak/Ibu/Saudara/i</span>
-            <strong>{guestName}</strong>
-          </div>
-          <a href="#acara" className="inv-open" onClick={handleOpenInvitation}>
-            BUKA UNDANGAN
-          </a>
+          {(design === 'romantic' || design === 'playful') && (
+            <div className="inv-particles" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <span key={idx} className={design === 'romantic' ? 'inv-particle' : 'inv-confetti-dot'} />
+              ))}
+            </div>
+          )}
+
+          {(design === 'botanical' || design === 'classic') && (
+            <>
+              <OrnamentSvg type={profile.ornament} className="inv-ornament inv-ornament--corner inv-ornament--tl" />
+              <OrnamentSvg type={profile.ornament} className="inv-ornament inv-ornament--corner inv-ornament--br" />
+            </>
+          )}
+
+          {design === 'editorial' ? (
+            <>
+              <div className="inv-cover__copy">{coverHeadline}</div>
+              <Placeholder className="inv-photo--cover" src={coverPhoto} />
+            </>
+          ) : design === 'modern' ? (
+            <div className="inv-cover__glass">{coverHeadline}</div>
+          ) : design === 'film' ? (
+            <>
+              <div className="inv-eyebrow" style={{ color: '#f8fafc' }}>{template.event}</div>
+              <div className="inv-polaroid-frame">
+                <Placeholder className="inv-photo--cover" src={coverPhoto} />
+                <div className="inv-polaroid-caption">
+                  <span>PRIDE 35MM · SHOT 01</span>
+                  <span>{draft.date || template.date}</span>
+                </div>
+              </div>
+              <div className="inv-names">
+                {first}
+                {second && (
+                  <>
+                    <br />
+                    <em>&amp;</em>
+                    <br />
+                    {second}
+                  </>
+                )}
+              </div>
+              <div className="inv-to">
+                <span>Kepada Yth. Bapak/Ibu/Saudara/i</span>
+                <strong>{guestName}</strong>
+              </div>
+              <a href="#acara" className="inv-open" onClick={handleOpenInvitation}>
+                {opened ? 'LIHAT ACARA ↓' : 'BUKA UNDANGAN'}
+              </a>
+            </>
+          ) : (
+            <>
+              <OrnamentSvg type={profile.ornament} />
+              <div className="inv-eyebrow" style={{ color: '#f8fafc' }}>{template.event}</div>
+              <Placeholder className="inv-photo--cover" src={coverPhoto} />
+              <div className="inv-names">
+                {first}
+                {second && (
+                  <>
+                    <br />
+                    <em>&amp;</em>
+                    <br />
+                    {second}
+                  </>
+                )}
+              </div>
+              <div className="inv-date">{draft.date || template.date}</div>
+              <div className="inv-to">
+                <span>Kepada Yth. Bapak/Ibu/Saudara/i</span>
+                <strong>{guestName}</strong>
+              </div>
+              <a href="#acara" className="inv-open" onClick={handleOpenInvitation}>
+                {opened ? 'LIHAT ACARA ↓' : 'BUKA UNDANGAN'}
+              </a>
+            </>
+          )}
         </section>
 
-        <section className="inv-quote">
-          <p>{draft.quote || draft.message || '“Dengan penuh kebahagiaan, kami mengundang Anda untuk hadir dan berbagi doa restu di hari istimewa kami.”'}</p>
+        <section className="inv-quote inv-reveal">
+          {design === 'minimal' && <span className="inv-section-num">01 · KUTIPAN</span>}
+          <OrnamentSvg type={profile.ornament} />
+          <p>{draft.quote || draft.message || copy.defaultQuote}</p>
           <div className="inv-rule" />
         </section>
 
-        <section className="inv-couple">
-          <div className="inv-eyebrow">MEMPELAI / TUAN RUMAH</div>
+        <section
+          className="inv-couple inv-reveal"
+          style={hasSecondPerson ? undefined : { gridTemplateColumns: 'minmax(0, 1fr)' }}
+        >
+          {design === 'minimal' && <span className="inv-section-num" style={{ justifySelf: 'center' }}>02 · PROFIL</span>}
+          <div className="inv-eyebrow">{copy.coupleHeading}</div>
           <div className="inv-person">
-            <Placeholder className="inv-photo--arch" src={bridePhoto} />
+            <Placeholder className="inv-photo--arch" src={bridePhoto || coverPhoto} />
             <h2 className="display">{draft.brideName || first || 'Nadia Putri'}</h2>
-            <p>{draft.brideParents || 'Putri dari Bapak Hendra & Ibu Sari'}</p>
+            <p>{draft.brideParents || copy.defaultParent1}</p>
           </div>
-          {second && (
+          {hasSecondPerson && (
             <>
               <div className="inv-amp">&amp;</div>
               <div className="inv-person">
-                <Placeholder className="inv-photo--arch" src={groomPhoto} />
+                <Placeholder className="inv-photo--arch" src={groomPhoto || template.img} />
                 <h2 className="display">{draft.groomName || second || 'Raka Pratama'}</h2>
-                <p>{draft.groomParents || 'Putra dari Bapak Ahmad & Ibu Dewi'}</p>
+                <p>{draft.groomParents || copy.defaultParent2 || copy.defaultParent1}</p>
               </div>
             </>
           )}
         </section>
 
-        <section id="acara" className="inv-event">
+        <section id="acara" className="inv-event inv-reveal">
+          {design === 'minimal' && <span className="inv-section-num">03 · WAKTU &amp; LOKASI</span>}
           <div className="inv-eyebrow">SAVE THE DATE</div>
           <div className="inv-countdown" role="timer" aria-label="Hitung mundur menuju acara">
             {countdown.map((c) => (
@@ -367,16 +569,18 @@ export default function Undangan() {
               </div>
             ))}
           </div>
-          <div className="inv-card">
-            <h3 className="display">Rangkaian Utama</h3>
-            <p>{draft.date || template.date}</p>
-            <p>Pukul {draft.akadTime || '08.00 - 10.00 WIB'}</p>
-          </div>
-          <div className="inv-card">
-            <h3 className="display">Resepsi / Ramah Tamah</h3>
-            <p>{draft.date || template.date}</p>
-            <p>Pukul {draft.resepsiTime || '11.00 - 14.00 WIB'}</p>
-            <p>{draft.location || 'Gedung Grand Ballroom, Jakarta'}</p>
+          <div className="inv-event-cards">
+            <div className="inv-card">
+              <h3 className="display">{copy.event1Title}</h3>
+              <p>{draft.date || template.date}</p>
+              <p>Pukul {draft.akadTime || '08.00 - 10.00 WIB'}</p>
+            </div>
+            <div className="inv-card">
+              <h3 className="display">{copy.event2Title}</h3>
+              <p>{draft.date || template.date}</p>
+              <p>Pukul {draft.resepsiTime || '11.00 - 14.00 WIB'}</p>
+              <p>{draft.location || 'Gedung Grand Ballroom, Jakarta'}</p>
+            </div>
           </div>
           <a
             className="btn btn--sm"
@@ -388,22 +592,16 @@ export default function Undangan() {
           </a>
         </section>
 
-        <section className="inv-gallery">
+        <section className="inv-gallery inv-reveal">
+          {design === 'minimal' && <span className="inv-section-num">04 · GALERI</span>}
           <div className="inv-eyebrow">GALERI MOMEN</div>
-          <div className="inv-gallery__grid">
-            {galleryPhotos.length > 0 ? (
-              galleryPhotos.map((src, i) => (
-                <div key={i} style={{ overflow: 'hidden', borderRadius: '12px' }}>
-                  <img src={src} alt={`Galeri ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
-              ))
-            ) : (
-              <>
-                <div style={{ backgroundImage: `url(${coverPhoto})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                <div style={{ backgroundImage: `url(${template.img})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-              </>
-            )}
-          </div>
+          {design === 'film' ? (
+            <div className="inv-gallery__strip">
+              <div className="inv-gallery__grid">{galleryItems}</div>
+            </div>
+          ) : (
+            <div className="inv-gallery__grid">{galleryItems}</div>
+          )}
         </section>
 
         {hasBankGift && (

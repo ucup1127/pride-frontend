@@ -16,7 +16,7 @@ const blurbs = {
 const CATEGORY_DATA = {
   'Pernikahan': { img: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&h=1000&fit=crop&q=80', color: '#8B6F47' },
   'Ulang tahun': { img: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=800&h=1000&fit=crop&q=80', color: '#D89B9B' },
-  'Wisuda': { img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&h=1000&fit=crop&q=80', color: '#6B8CA8' },
+  'Wisuda': { img: 'https://images.unsplash.com/photo-1773921405161-a8e26953c4db?w=800&h=1000&fit=crop&q=80', color: '#6B8CA8' },
   'Sempro/Semhas': { img: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&h=1000&fit=crop&q=80', color: '#7A7A7A' },
   'Bukber & Khitanan': { img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=800&h=1000&fit=crop&q=80', color: '#7A9068' },
   'Acara kantor': { img: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800&h=1000&fit=crop&q=80', color: '#9C8770' },

@@ -1,0 +1,837 @@
+/* ==========================================================================
+   PRIDE MULTI-DESIGN INVITATION SYSTEM
+   Memberikan tata letak, tipografi, ornamen, dan animasi unik per desain
+   ========================================================================== */
+
+/* Base theme custom properties & typography */
+.inv {
+  --inv-font-display: 'Cormorant Garamond', Georgia, serif;
+  --inv-font-body: 'Jost', sans-serif;
+  --inv-font-script: 'Great Vibes', 'Cormorant Garamond', cursive;
+  --inv-font-mono: 'Space Mono', monospace;
+  --inv-accent: #98764a;
+  font-family: var(--inv-font-body);
+}
+
+.inv .display,
+.inv-names {
+  font-family: var(--inv-font-display);
+}
+
+/* Stage background overrides per design */
+.inv-stage--noir {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(212, 185, 130, 0.14), transparent 36%),
+    radial-gradient(circle at 80% 85%, rgba(212, 185, 130, 0.08), transparent 40%),
+    #111210;
+}
+
+.inv-stage--noir .inv-back {
+  color: rgba(244, 232, 210, 0.72);
+}
+
+.inv-stage--playful {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(235, 147, 137, 0.24), transparent 36%),
+    radial-gradient(circle at 88% 80%, rgba(114, 177, 198, 0.22), transparent 38%),
+    #fdf8f3;
+}
+
+.inv-stage--botanical {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(105, 140, 100, 0.14), transparent 38%),
+    #eff4ec;
+}
+
+.inv-stage--film {
+  background:
+    repeating-linear-gradient(90deg, rgba(84, 66, 46, 0.03) 0 1px, transparent 1px 28px),
+    #ece6dc;
+}
+
+/* Cover ambient decorations & SVG ornaments */
+.inv-ornament {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+  color: currentColor;
+  opacity: 0.78;
+}
+
+.inv-ornament--corner {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+  opacity: 0.38;
+}
+
+.inv-ornament--tl {
+  top: 20px;
+  left: 20px;
+}
+
+.inv-ornament--br {
+  right: 20px;
+  bottom: 20px;
+  transform: rotate(180deg);
+}
+
+.inv-section-num {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--inv-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  opacity: 0.56;
+}
+
+.inv-seal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 5px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* Keyframes for cover & ambient motion */
+@keyframes inv-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes inv-arch-rise {
+  from {
+    opacity: 0;
+    transform: translateY(34px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes inv-polaroid-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) rotate(-6deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(-1.8deg) scale(1);
+  }
+}
+
+@keyframes inv-float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes inv-petal-drift {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) translateX(0) rotate(0deg);
+  }
+  20% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(260px) translateX(26px) rotate(160deg);
+  }
+}
+
+@keyframes inv-confetti-bob {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(18deg);
+  }
+}
+
+@keyframes inv-spotlight-pulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+/* Scroll-reveal transitions */
+.inv-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.inv-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Ambient particles for romantic & playful covers */
+.inv-particles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.inv-particle {
+  position: absolute;
+  top: -12px;
+  border-radius: 50% 0 50% 50%;
+  background: rgba(255, 224, 220, 0.55);
+  animation: inv-petal-drift 7.5s linear infinite;
+}
+
+.inv-particle:nth-child(1) { left: 12%; width: 12px; height: 12px; animation-delay: 0s; animation-duration: 7s; }
+.inv-particle:nth-child(2) { left: 28%; width: 9px; height: 9px; animation-delay: 1.5s; animation-duration: 8.5s; }
+.inv-particle:nth-child(3) { left: 52%; width: 14px; height: 14px; animation-delay: 0.8s; animation-duration: 6.8s; }
+.inv-particle:nth-child(4) { left: 74%; width: 10px; height: 10px; animation-delay: 2.3s; animation-duration: 8s; }
+.inv-particle:nth-child(5) { left: 88%; width: 11px; height: 11px; animation-delay: 3.1s; animation-duration: 7.4s; }
+
+.inv-confetti-dot {
+  position: absolute;
+  border-radius: 4px;
+  opacity: 0.65;
+  animation: inv-confetti-bob 4.4s ease-in-out infinite;
+}
+
+.inv-confetti-dot:nth-child(1) { top: 14%; left: 10%; width: 12px; height: 12px; background: #fbbf24; border-radius: 50%; animation-delay: 0s; }
+.inv-confetti-dot:nth-child(2) { top: 22%; right: 12%; width: 14px; height: 8px; background: #f472b6; animation-delay: 0.7s; }
+.inv-confetti-dot:nth-child(3) { bottom: 22%; left: 14%; width: 10px; height: 10px; background: #38bdf8; transform: rotate(45deg); animation-delay: 1.2s; }
+.inv-confetti-dot:nth-child(4) { bottom: 18%; right: 16%; width: 12px; height: 12px; background: #34d399; border-radius: 50%; animation-delay: 1.9s; }
+.inv-confetti-dot:nth-child(5) { top: 44%; left: 6%; width: 8px; height: 16px; background: #c084fc; animation-delay: 0.4s; }
+
+/* Shared event grid upgrade when 2 event cards exist */
+.inv-event-cards {
+  display: grid;
+  max-width: 680px;
+  margin: 0 auto 18px;
+  gap: 14px;
+}
+
+.inv-event-cards .inv-card {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+/* ==========================================================================
+   1. EDITORIAL — Split-screen magazine hero & asymmetric gallery
+   ========================================================================== */
+.inv--editorial {
+  --inv-font-display: 'Playfair Display', Georgia, serif;
+}
+
+.inv--editorial .inv-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 32px;
+  padding: 48px 42px;
+  text-align: left;
+  background-image: none !important;
+  background: var(--invitation-bg, #efe6d3) !important;
+  color: var(--inv-cover-text, #2e2519) !important;
+}
+
+.inv--editorial .inv-cover::before {
+  inset: 14px;
+  border-color: rgba(46, 37, 25, 0.25);
+}
+
+.inv--editorial .inv-cover__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: inv-fade-up 0.8s ease both;
+}
+
+.inv--editorial .inv-eyebrow {
+  text-align: left;
+  color: inherit !important;
+  opacity: 0.72;
+}
+
+.inv--editorial .inv-names {
+  margin-top: 14px;
+  font-size: clamp(38px, 5vw, 58px);
+  line-height: 0.96;
+}
+
+.inv--editorial .inv-to {
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-left: 2px solid currentColor;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.inv--editorial .inv-seal-badge,
+.inv--minimal .inv-seal-badge {
+  border-color: rgba(23, 23, 23, 0.24);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.inv--editorial .inv-open:hover,
+.inv--minimal .inv-open:hover {
+  background: rgba(23, 23, 23, 0.08);
+}
+
+.inv--editorial .inv-photo--cover {
+  width: 100%;
+  height: clamp(320px, 52vh, 470px);
+  margin: 0;
+  border: 1px solid rgba(46, 37, 25, 0.22);
+  border-radius: 4px;
+  box-shadow: 14px 14px 0 rgba(46, 37, 25, 0.14);
+  animation: inv-fade-up 0.95s ease 0.1s both;
+}
+
+.inv--editorial .inv-event-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inv--editorial .inv-gallery__grid {
+  grid-template-columns: 1.35fr 1fr;
+}
+
+.inv--editorial .inv-gallery__grid > div:first-child {
+  grid-row: span 2;
+  aspect-ratio: auto;
+  min-height: 280px;
+}
+
+/* ==========================================================================
+   2. BOTANICAL — Organic rounded shapes, leafy SVG divider & floating cover
+   ========================================================================== */
+.inv--botanical {
+  --inv-paper: #fbfcf8;
+  --inv-surface: #eef3ea;
+}
+
+.inv--botanical .inv-cover {
+  animation: inv-fade-up 0.8s ease both;
+}
+
+.inv--botanical .inv-photo--cover {
+  width: min(74%, 340px);
+  border-radius: 50% 50% 24px 24px;
+  border: 6px solid rgba(255, 255, 255, 0.72);
+  animation: inv-float-slow 5.5s ease-in-out infinite;
+}
+
+.inv--botanical .inv-card {
+  border-radius: 26px 8px 26px 8px;
+  border-color: #ced9c7;
+}
+
+.inv--botanical .inv-gallery__grid > div {
+  border-radius: 28px 8px 28px 8px;
+}
+
+/* ==========================================================================
+   3. NOIR — Dark luxury, champagne gold accents & dark glass cards
+   ========================================================================== */
+.inv--noir {
+  --inv-font-display: 'Playfair Display', Georgia, serif;
+  --inv-paper: #171815;
+  --inv-surface: #1f201c;
+  --inv-muted: #c1b8a6;
+  border-color: rgba(212, 185, 130, 0.35);
+  color: #f7f1e7;
+}
+
+.inv--noir .inv-cover::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 185, 130, 0.2), transparent 68%);
+  pointer-events: none;
+  z-index: 0;
+  animation: inv-spotlight-pulse 6s ease-in-out infinite;
+}
+
+.inv--noir .inv-photo--cover {
+  border: 1px solid rgba(212, 185, 130, 0.65);
+  border-radius: 6px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+}
+
+.inv--noir .inv-names em,
+.inv--noir .inv-eyebrow {
+  color: #e4cfa3 !important;
+}
+
+.inv--noir .inv-open {
+  border-color: #e4cfa3;
+  color: #e4cfa3;
+}
+
+.inv--noir .inv-gallery {
+  background: #171815;
+}
+
+.inv--noir .inv-event-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inv--noir .inv-card {
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(8px);
+  border-color: rgba(212, 185, 130, 0.28);
+}
+
+.inv--noir .inv-card h3,
+.inv--noir .inv-person h2,
+.inv--noir .inv-rsvp .field label {
+  color: #f7f1e7;
+}
+
+.inv--noir .inv-event .btn {
+  border-color: rgba(228, 207, 163, 0.58);
+  color: #e4cfa3;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.inv--noir .inv-event .btn:hover {
+  background: rgba(228, 207, 163, 0.14);
+  color: #f7f1e7;
+}
+
+.inv--noir .inv-rsvp .input {
+  background: #151613;
+  border-color: rgba(212, 185, 130, 0.28);
+  color: #f7f1e7;
+}
+
+/* ==========================================================================
+   4. ROMANTIC — Calligraphy script names, rose aura & floating petals
+   ========================================================================== */
+.inv--romantic {
+  --inv-paper: #fffaf8;
+  --inv-surface: #fdf0ed;
+}
+
+.inv--romantic .inv-names {
+  font-family: var(--inv-font-script);
+  font-size: clamp(48px, 9vw, 76px);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+}
+
+.inv--romantic .inv-photo--cover {
+  width: min(72%, 320px);
+  height: clamp(240px, 38vh, 330px);
+  border-radius: 999px;
+  border: 6px solid rgba(255, 240, 236, 0.78);
+  box-shadow: 0 20px 46px rgba(130, 62, 58, 0.28);
+  animation: inv-arch-rise 0.9s ease both;
+}
+
+.inv--romantic .inv-person h2 {
+  font-family: var(--inv-font-script);
+  font-size: clamp(30px, 4.4vw, 40px);
+  font-weight: 400;
+}
+
+.inv--romantic .inv-card {
+  border-radius: 28px;
+  border-color: #f0d4cf;
+}
+
+/* ==========================================================================
+   5. MINIMAL — Swiss clean typography, thin 1px grids & numbered sections
+   ========================================================================== */
+.inv--minimal {
+  --inv-font-display: 'Plus Jakarta Sans', sans-serif;
+  --inv-font-body: 'Plus Jakarta Sans', sans-serif;
+  border-radius: 12px;
+}
+
+.inv--minimal .inv-cover {
+  min-height: 640px;
+  justify-content: space-between;
+  padding: 56px 36px;
+  background-image: none !important;
+  background: #f5f5f2 !important;
+  color: #171717 !important;
+}
+
+.inv--minimal .inv-cover::before {
+  inset: 20px;
+  border-color: rgba(23, 23, 23, 0.16);
+}
+
+.inv--minimal .inv-eyebrow {
+  color: #525252 !important;
+}
+
+.inv--minimal .inv-photo--cover {
+  width: min(84%, 440px);
+  height: 280px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.inv--minimal .inv-names {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.inv--minimal .inv-card,
+.inv--minimal .inv-countdown > div,
+.inv--minimal .inv-wishes li {
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.inv--minimal .inv-event-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ==========================================================================
+   6. PLAYFUL — Festive colors, pill cards & floating confetti
+   ========================================================================== */
+.inv--playful {
+  --inv-font-display: 'Plus Jakarta Sans', sans-serif;
+  --inv-font-body: 'Plus Jakarta Sans', sans-serif;
+  --inv-paper: #fffdf9;
+  --inv-surface: #fdf4eb;
+}
+
+.inv--playful .inv-names {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.inv--playful .inv-photo--cover {
+  width: min(72%, 310px);
+  height: clamp(230px, 36vh, 310px);
+  border-radius: 42% 58% 53% 47% / 46% 42% 58% 54%;
+  border: 6px solid rgba(255, 255, 255, 0.85);
+  animation: inv-arch-rise 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.inv--playful .inv-open {
+  background: #ffffff;
+  color: #1f2937;
+  border-color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+}
+
+.inv--playful .inv-countdown > div {
+  border-radius: 22px 10px 22px 10px;
+  border-width: 2px;
+  border-color: #f3c6a5;
+}
+
+.inv--playful .inv-card {
+  border-radius: 28px;
+  border-width: 2px;
+  border-color: #f3d7c0;
+}
+
+.inv--playful .inv-gallery__grid > div {
+  border-radius: 24px;
+  transition: transform 0.3s ease;
+}
+
+.inv--playful .inv-gallery__grid > div:hover {
+  transform: rotate(-1.5deg) scale(1.02);
+}
+
+/* ==========================================================================
+   7. CLASSIC — Double heritage frame, ornamental divider & symmetric elegance
+   ========================================================================== */
+.inv--classic {
+  --inv-font-display: 'Playfair Display', Georgia, serif;
+}
+
+.inv--classic .inv-cover::before {
+  inset: 16px;
+  border: 2px double rgba(255, 255, 255, 0.55);
+  opacity: 0.65;
+}
+
+.inv--classic .inv-photo--cover {
+  border-radius: 12px;
+  border: 5px double rgba(255, 255, 255, 0.72);
+}
+
+.inv--classic .inv-card {
+  border-radius: 6px;
+  border: 1px solid #d7c7a9;
+  box-shadow: 0 10px 24px rgba(74, 58, 30, 0.07);
+}
+
+/* ==========================================================================
+   8. MODERN — Full-bleed hero with bottom glass card & sleek side-by-side events
+   ========================================================================== */
+.inv--modern {
+  --inv-font-display: 'Plus Jakarta Sans', sans-serif;
+  --inv-font-body: 'Plus Jakarta Sans', sans-serif;
+}
+
+.inv--modern .inv-cover {
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  padding: 48px 40px;
+}
+
+.inv--modern .inv-cover::before {
+  inset: 24px 24px 24px 52%;
+  border-width: 0 0 0 1px;
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.inv--modern .inv-photo--cover {
+  display: none;
+}
+
+.inv--modern .inv-cover__glass {
+  width: min(100%, 500px);
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(12px);
+  animation: inv-fade-up 0.8s ease both;
+}
+
+.inv--modern .inv-eyebrow {
+  text-align: left;
+}
+
+.inv--modern .inv-names {
+  margin-top: 10px;
+  font-weight: 700;
+  font-size: clamp(34px, 6vw, 54px);
+}
+
+.inv--modern .inv-event-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.inv--modern .inv-card {
+  text-align: left;
+  border-radius: 16px;
+}
+
+/* ==========================================================================
+   9. ARCHED — Layered cathedral arch frame & Mediterranean silhouettes
+   ========================================================================== */
+.inv--arched {
+  --inv-paper: #fdfaf5;
+  --inv-surface: #f7efe6;
+}
+
+.inv--arched .inv-photo--cover {
+  width: min(74%, 340px);
+  height: clamp(270px, 44vh, 390px);
+  border-radius: 999px 999px 12px 12px;
+  border: 4px solid rgba(255, 255, 255, 0.72);
+  outline: 1px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 8px;
+  animation: inv-arch-rise 0.9s ease both;
+}
+
+.inv--arched .inv-card {
+  border-radius: 48px 48px 14px 14px;
+  padding-top: 28px;
+}
+
+.inv--arched .inv-gallery__grid > div:first-child {
+  border-radius: 140px 140px 14px 14px;
+}
+
+/* ==========================================================================
+   10. FILM — Polaroid cover card, Space Mono metadata & perforated filmstrip
+   ========================================================================== */
+.inv--film {
+  --inv-paper: #f7f3eb;
+  --inv-surface: #ede5d6;
+}
+
+.inv--film .inv-cover {
+  padding-top: 52px;
+  padding-bottom: 52px;
+}
+
+.inv--film .inv-polaroid-frame {
+  width: min(86%, 370px);
+  margin: 18px auto 22px;
+  padding: 14px 14px 22px;
+  border-radius: 4px;
+  background: #fffefb;
+  color: #2c261f;
+  box-shadow: 0 22px 44px rgba(15, 12, 8, 0.35);
+  animation: inv-polaroid-drop 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.inv--film .inv-polaroid-frame .inv-photo--cover {
+  width: 100%;
+  height: clamp(210px, 34vh, 290px);
+  margin: 0;
+  border: none;
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.inv--film .inv-polaroid-caption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-family: var(--inv-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #6b5e4d;
+}
+
+.inv--film .inv-photo__image,
+.inv--film .inv-gallery__grid > div {
+  filter: sepia(0.28) contrast(1.03);
+}
+
+.inv--film .inv-gallery__strip {
+  position: relative;
+  padding: 26px 14px;
+  border-radius: 10px;
+  background: #1f1c18;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.inv--film .inv-gallery__strip::before,
+.inv--film .inv-gallery__strip::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 10px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #f7f3eb 0 14px,
+    transparent 14px 26px
+  );
+  opacity: 0.85;
+}
+
+.inv--film .inv-gallery__strip::before {
+  top: 8px;
+}
+
+.inv--film .inv-gallery__strip::after {
+  bottom: 8px;
+}
+
+.inv--film .inv-gallery__grid {
+  margin-top: 0;
+}
+
+.inv--film .inv-gallery__grid > div {
+  border-radius: 4px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   RESPONSIVE ADJUSTMENTS
+   ========================================================================== */
+@media (max-width: 720px) {
+  .inv--editorial .inv-cover {
+    grid-template-columns: 1fr;
+    padding: 36px 22px;
+    text-align: center;
+  }
+
+  .inv--editorial .inv-cover__copy {
+    align-items: center;
+  }
+
+  .inv--editorial .inv-eyebrow {
+    text-align: center;
+  }
+
+  .inv--editorial .inv-to {
+    align-items: center;
+    border-left: none;
+    border-top: 2px solid currentColor;
+  }
+
+  .inv--editorial .inv-photo--cover {
+    height: 260px;
+    box-shadow: 8px 8px 0 rgba(46, 37, 25, 0.14);
+  }
+
+  .inv--editorial .inv-event-cards,
+  .inv--noir .inv-event-cards,
+  .inv--minimal .inv-event-cards,
+  .inv--modern .inv-event-cards,
+  .inv--editorial .inv-gallery__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .inv--modern .inv-cover {
+    padding: 28px 18px;
+  }
+
+  .inv--modern .inv-cover::before {
+    display: none;
+  }
+
+  .inv--modern .inv-cover__glass {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inv-reveal,
+  .inv-photo--cover,
+  .inv-particle,
+  .inv-confetti-dot,
+  .inv-polaroid-frame,
+  .inv--noir .inv-cover::after,
+  .inv--editorial .inv-cover__copy,
+  .inv--modern .inv-cover__glass {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

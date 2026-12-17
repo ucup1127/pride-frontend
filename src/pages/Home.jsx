@@ -18,7 +18,7 @@ const MOMENT_DATA = {
     color: '#D89B9B',
   },
   'Wisuda': {
-    img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=600&h=800&fit=crop&q=80',
+    img: 'https://images.unsplash.com/photo-1773921405161-a8e26953c4db?w=600&h=800&fit=crop&q=80',
     color: '#6B8CA8',
   },
   'Sempro/Semhas': {
