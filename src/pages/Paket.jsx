@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { useAuth } from '../auth';
 import { formatPackagePrice, getPackage, PACKAGES } from '../data/packages';
 import { getPackageAccess } from '../services/api';
 
 export default function Paket() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const { session } = useAuth();
   const [activePackage, setActivePackage] = useState(null);
   const initialPackage = getPackage(params.get('paket') || localStorage.getItem('pride-plan')) || PACKAGES[0];
@@ -30,12 +31,14 @@ export default function Paket() {
     return () => { active = false; };
   }, [session]);
 
-  const selectPackage = (id) => {
+  const selectAndProceed = (id) => {
     setChosen(id);
     localStorage.setItem('pride-plan', id);
-    const next = new URLSearchParams(params);
-    next.set('paket', id);
-    setParams(next, { replace: true });
+    if (activePackage) {
+      navigate('/dashboard');
+      return;
+    }
+    navigate(session ? `/checkout?paket=${id}` : `/masuk?paket=${id}`);
   };
 
   return (
@@ -44,25 +47,18 @@ export default function Paket() {
         <div className="eyebrow">PAKET PRIDE</div>
         <h1 className="display page-head__title">Pilih paket untuk undanganmu.</h1>
         <p className="lead page-head__text">
-          Klik kartu paket yang kamu inginkan. Pembayaran dilakukan sebelum membuat undangan.
+          Klik paket yang kamu inginkan untuk langsung melanjutkan ke tahap berikutnya.
         </p>
       </section>
 
-      <fieldset className="container plan-grid">
-        <legend className="sr-only">Pilih paket Pride</legend>
+      <div className="container plan-grid" role="list" aria-label="Pilih paket Pride">
         {PACKAGES.map((plan) => (
-          <label
+          <article
+            role="listitem"
             className={`plan-card${chosen === plan.id ? ' plan-card--selected' : ''}${plan.featured ? ' plan-card--popular' : ''}`}
             key={plan.id}
+            onClick={() => selectAndProceed(plan.id)}
           >
-            <input
-              className="plan-card__radio"
-              type="radio"
-              name="package"
-              value={plan.id}
-              checked={chosen === plan.id}
-              onChange={() => selectPackage(plan.id)}
-            />
             {plan.featured && <span className="plan-ribbon">Pilihan populer</span>}
             <span className="eyebrow">PAKET {plan.name.toUpperCase()}</span>
             <span className="display plan-card__title">{plan.name}</span>
@@ -74,12 +70,23 @@ export default function Paket() {
             <ul>
               {plan.features.map((feature) => <li key={feature}>{feature}</li>)}
             </ul>
-            <span className="plan-card__selection" aria-hidden="true">
-              {chosen === plan.id ? 'Paket dipilih' : 'Klik untuk memilih'}
-            </span>
-          </label>
+            <button
+              type="button"
+              className="plan-card__selection"
+              onClick={(event) => {
+                event.stopPropagation();
+                selectAndProceed(plan.id);
+              }}
+            >
+              {activePackage
+                ? 'Buka dashboard →'
+                : chosen === plan.id
+                  ? `Lanjut dengan ${plan.name} →`
+                  : `Pilih paket ${plan.name} →`}
+            </button>
+          </article>
         ))}
-      </fieldset>
+      </div>
 
       <section className="container checkout-strip">
         <div>

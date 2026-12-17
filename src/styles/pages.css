@@ -738,8 +738,10 @@
   font-weight: 500;
   transition: all 0.25s ease;
   text-align: center;
+  cursor: pointer;
 }
 
+.plan-card__selection:hover,
 .plan-card--selected .plan-card__selection {
   background: #1A1A1A;
   color: #FFF;
