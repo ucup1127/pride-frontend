@@ -5,9 +5,10 @@ import Logo from './Logo';
 
 const MENU = [
   { id: 'ringkasan', label: 'Ringkasan', number: '01', to: '/dashboard#ringkasan' },
-  { id: 'daftar-tamu', label: 'Daftar tamu', number: '02', to: '/dashboard/tamu' },
-  { id: 'undanganmu', label: 'Undangan saya', number: '03', to: '/dashboard#undanganmu' },
+  { id: 'undanganmu', label: 'Undangan saya', number: '02', to: '/dashboard#undanganmu' },
+  { id: 'daftar-tamu', label: 'Daftar tamu', number: '03', to: '/dashboard/tamu' },
   { id: 'ucapan-rsvp', label: 'Ucapan & RSVP', number: '04', to: '/dashboard#ucapan-rsvp' },
+  { id: 'keamanan-akun', label: 'Keamanan akun', number: '05', to: '/dashboard#keamanan-akun' },
 ];
 
 export default function DashboardShell({ activeMenu, children, planName = 'Paket aktif' }) {

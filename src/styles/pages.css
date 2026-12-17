@@ -4603,8 +4603,13 @@
   font-size: 14px;
 }
 
-.dash__top > .btn {
+.dash__top > .btn,
+.dash__top-actions {
   flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .dash__toast {
@@ -4656,9 +4661,179 @@
 
 .dash__content {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.8fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.9fr);
   align-items: start;
-  gap: 16px;
+  gap: 18px;
+}
+
+.dash__left {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.dash__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dash__panel-head h2 {
+  margin: 0;
+  font-size: 27px;
+}
+
+.dash__status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: #f6f3eb;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dash__status-pill.is-published {
+  border-color: #cde0c9;
+  background: #eef6ec;
+  color: #2f5e39;
+}
+
+.dash__inv-showcase {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.dash__inv-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash__link-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8f6f0;
+}
+
+.dash__link-box code {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash__inv-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.dash__guest-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash__guest-pills > div {
+  display: grid;
+  gap: 4px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f9f7f2;
+}
+
+.dash__guest-pills span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.dash__guest-pills strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.dash__wish-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash__wish-card {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #faf8f3;
+}
+
+.dash__wish-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash__wish-top strong {
+  font-size: 13px;
+}
+
+.dash__wish-top span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #efece3;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.dash__wish-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.dash__pw-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.dash__pw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .dash__inv-showcase,
+  .dash__guest-pills,
+  .dash__pw-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .dash__panel {
@@ -4805,14 +4980,14 @@
 }
 
 .dash__invitation .template-cover {
-  margin-top: 16px;
-  border-radius: 12px;
+  margin-top: 0;
+  border-radius: 14px;
 }
 
 .dash__template-info {
   display: grid;
   gap: 4px;
-  margin: 13px 0;
+  margin: 0;
 }
 
 .dash__template-info strong {
