@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { useAuth } from '../auth';
 import { formatPackagePrice, getPackage, PACKAGES } from '../data/packages';
@@ -12,10 +12,6 @@ export default function Paket() {
   const [activePackage, setActivePackage] = useState(null);
   const initialPackage = getPackage(params.get('paket') || localStorage.getItem('pride-plan')) || PACKAGES[0];
   const [chosen, setChosen] = useState(initialPackage.id);
-  const selectedPackage = getPackage(chosen) || PACKAGES[0];
-  const checkoutPath = session
-    ? `/checkout?paket=${selectedPackage.id}`
-    : `/masuk?paket=${selectedPackage.id}`;
 
   useEffect(() => {
     if (!session) {
@@ -87,25 +83,6 @@ export default function Paket() {
           </article>
         ))}
       </div>
-
-      <section className="container checkout-strip">
-        <div>
-          <h2 className="display">{activePackage ? `Paket aktif: ${activePackage.name}` : 'Lanjut ke pembayaran'}</h2>
-          <p>
-            {activePackage
-              ? `Anda sudah memiliki paket ${activePackage.name} aktif. Buka dashboard untuk mengelola undangan atau hubungi admin untuk upgrade paket.`
-              : (
-                <>
-                  Paket terpilih: <strong>{selectedPackage.name}</strong> · {formatPackagePrice(selectedPackage.price)}.
-                  {' '}Admin akan memverifikasi pembayaran sebelum paket diaktifkan.
-                </>
-              )}
-          </p>
-        </div>
-        <Link className="btn btn--primary" to={activePackage ? '/dashboard' : checkoutPath}>
-          {activePackage ? 'Buka dashboard' : 'Lanjut pembayaran'} <span aria-hidden="true">→</span>
-        </Link>
-      </section>
     </Layout>
   );
 }
